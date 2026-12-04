@@ -76,7 +76,8 @@ export default function CloudPreferencesPanel({ sectionKey, initialValue, fields
       const pending = JSON.parse(workspaceStorage.getItem(SETTINGS_PENDING_KEY) || '{}');
       const previous = pending[owner]?.[sectionKey] ? JSON.parse(pending[owner][sectionKey]) : null;
       const fieldKeys = [...new Set([...(previous?.fields || []), ...dirtyFields.current])];
-      pending[owner] = { ...pending[owner], [sectionKey]: JSON.stringify({ value: next, fields: fieldKeys }) };
+      const patch = Object.fromEntries(fieldKeys.filter(key => ['boolean', 'number', 'string'].includes(typeof next[key]) && (typeof next[key] !== 'string' || (next[key] as string).length <= 200)).map(key => [key, next[key]]));
+      pending[owner] = { ...pending[owner], [sectionKey]: JSON.stringify({ value: patch, fields: Object.keys(patch) }) };
       workspaceStorage.setItem(SETTINGS_PENDING_KEY, JSON.stringify(pending));
     } catch { setStatus('本机存储不可用，设置未保存，请释放空间后重试'); return; }
     dirtyFields.current.clear();

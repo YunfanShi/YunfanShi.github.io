@@ -1,7 +1,7 @@
 import type { CueReview, LearningStatus } from './schedule-control.ts';
 
 export type CuePracticePolicy = { trigger: 'questions' | 'time' | 'adaptive'; questions: number; minutes: number };
-export const defaultCuePracticePolicy: CuePracticePolicy = { trigger: 'questions', questions: 5, minutes: 5 };
+export const defaultCuePracticePolicy: CuePracticePolicy = { trigger: 'adaptive', questions: 5, minutes: 5 };
 export function cuePracticeIsDue(state: CuePracticeState, item: CuePracticeItem, now: number, policy?: CuePracticePolicy) {
   return policy ? policy.trigger === 'time' ? now >= item.availableAt : state.completed >= item.after : state.completed >= item.after || now >= item.availableAt;
 }

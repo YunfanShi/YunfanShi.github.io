@@ -71,7 +71,10 @@ export default function PagePreferences({ initialValue, signedIn }: { initialVal
         for (const [key, raw] of Object.entries({ ...queues.guest, ...queues[owner] })) {
           if (disposed || !navigator.onLine) break;
           const request = JSON.parse(raw);
-          const result = await saveSettingsSection(key as SettingsKey, request.value, request.fields);
+          const fields = Array.isArray(request.fields) ? request.fields.filter((field: unknown): field is string => typeof field === 'string') : [];
+          const value = Object.fromEntries(fields.filter((field: string) => ['boolean', 'number', 'string'].includes(typeof request.value?.[field]) && (typeof request.value[field] !== 'string' || request.value[field].length <= 200)).map((field: string) => [field, request.value[field]]));
+          if (!Object.keys(value).length) continue;
+          const result = await saveSettingsSection(key as SettingsKey, value, Object.keys(value));
           if (result.error) break;
           const latest = JSON.parse(workspaceStorage.getItem(SETTINGS_PENDING_KEY) || '{}');
           // Acknowledging an older request must never remove a newer edit.

@@ -325,6 +325,7 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
   const [assessments, setAssessments] = useState<Record<string, LearningStatus>>(draft.assessments);
   const [trainingEvidence, setTrainingEvidence] = useState<Record<string, CueTrainingEvidence>>(draft.trainingEvidence??{});
   const [memoOpen, setMemoOpen] = useState(false);
+  const [sessionShopOpen, setSessionShopOpen] = useState(false);
   const [motionEnabled, setAnimations] = useState(true);
   const reducedMotion = useCueReducedMotion();
   const { cueItemMotion } = useCueStudyPreferences();
@@ -362,7 +363,7 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
       : { ...saved, pending };
   });
   const [practiceNow, setPracticeNow] = useState(() => Date.now());
-  useEffect(() => { if (!practice.pending.length) return; const timer = setInterval(() => setPracticeNow(Date.now()), 1000); return () => clearInterval(timer); }, [practice.pending.length]);
+  useEffect(() => { if (!practice.pending.length || memoOpen) return; const timer = setInterval(() => setPracticeNow(Date.now()), 5000); return () => clearInterval(timer); }, [practice.pending.length, memoOpen]);
   const current = practice.active ? cues.find((cue) => cue.id === practice.active) : practice.mode ? undefined : cues[currentIndex];
   const stepCueId = useRef(current?.id);
   useEffect(() => {
@@ -592,6 +593,7 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
               <button type="button" aria-label="结束本轮学习并保存" title="结束并保存" disabled={!assessedCount || saving} aria-busy={saving} onClick={() => submit(activeAssessments)} className="grid h-10 w-10 place-items-center rounded-full border border-[var(--brand)] bg-[var(--background)] text-[var(--brand)] hover:bg-[var(--card)] disabled:cursor-not-allowed disabled:opacity-40"><span aria-hidden="true" className="material-icons-round">save</span></button>
             </div>
           </details>
+          {gameAccount && onShopAction && <button type="button" onClick={() => setSessionShopOpen(true)} aria-label="CUE 特效与装配" title="CUE 特效与装配" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--card-border)]"><span aria-hidden="true" className="material-icons-round">auto_awesome</span></button>}
           <CuePracticeControls compact automatic={automaticPractice} policy={practicePolicy} onAutomatic={value => { setAutomaticPractice(value); if (!value && practice.active && !practice.mode) returnToRound(); }} onPolicy={value => { setPracticePolicy(value); setPractice(state => rescheduleCuePractice(state, Date.now(), value)); }} />
           <span aria-live="polite" className="shrink-0 text-xs font-semibold tabular-nums sm:text-sm">{practice.mode ? `${passedPracticeCount}/${practiceIds.length}` : `${Math.min(index + 1, cues.length)}/${cues.length}`}</span>
           <button type="button" aria-label="打开题目目录与帮助" title="目录与帮助" aria-expanded={studyToolsOpen} aria-controls="schedule-mobile-tools" onClick={() => setStudyToolsOpen((open) => !open)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--card-border)]"><span aria-hidden="true" className="material-icons-round">toc</span></button>
@@ -615,6 +617,7 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
       </div>}
       {saving && <p role="status" className="px-4 py-2 text-center text-sm">正在保存学习记录，请稍候…</p>}
       {saveError && <p role="alert" className="px-4 py-2 text-center text-sm text-red-500">{saveError}</p>}
+      {sessionShopOpen && gameAccount && onShopAction && <StandaloneCueShop account={gameAccount} onAction={onShopAction} animations={motionEnabled && !reducedMotion} onClose={() => setSessionShopOpen(false)} />}
       {cueGameEnabled && <CueGamePanel compact account={gameAccount} onShopAction={onShopAction} sessionKey={draft.id} sessionStartedAt={draft.startedAt} sessionCount={Math.max(practice.completed, assessedCount)} reviews={reviews} cues={starCues} records={starRecords} feedback={starFeedback} animations={animations} />}
       {ratingFeedback && <div key={`${current?.id}:${ratingFeedback}`} data-cue-rating-feedback role="status" className={styles.ratingFeedback} data-rating={ratingFeedback}>{statusMark(ratingFeedback)} {practice.active && ratingFeedback === 'stable' ? '重练已通过，原评价保留' : ratingFeedback === 'stable' ? '这条已掌握' : ratingFeedback === 'partial' ? '找到需要巩固的部分了' : '记下了，继续修复这条'} · 已保存</div>}
       {roundComplete && <div data-cue-round-complete className={styles.roundComplete} role="status"><span aria-hidden="true">✦</span> 本轮全部评价完成，记得保存学习记录 <span aria-hidden="true">✦</span></div>}
@@ -2305,12 +2308,12 @@ export default function ScheduleControl() {
             {(customStudyKind === 'cue' || (customStudyKind !== 'joint' && !questionBank.questions.length)) ? <CueStudyDashboard cues={state.cues} reviews={state.cueReviews} onStart={startSpecialCueStudy} /> : (customStudyKind === 'joint' || !questionBankError) && <LearningWorkspace key={customStudyKind} kind={customStudyKind} cues={state.cues} reviews={state.cueReviews} bank={questionBank} catalog={state.learningCatalog} onStart={startUnifiedStudy} />}
           </div>}
         </details>
+        <div className="px-4"><button data-cue-shop-open type="button" onClick={() => setStandaloneShopOpen(true)} className="min-h-11 rounded-xl border border-[var(--brand)] px-4 text-sm font-semibold text-[var(--brand)]">✦ CUE 特效、星空与装配</button></div>
         <details className="my-3 px-4 text-sm">
           <summary className="cursor-pointer py-2 font-medium">管理与星空</summary>
           <div className="flex flex-wrap gap-2 py-2">
             <button type="button" onClick={() => setCueManager(true)} className={`${styles.mobileCueManagement} min-h-10 items-center rounded-lg border border-[var(--card-border)] px-3`}>管理 CUE</button>
             {!questionBankError && <button type="button" onClick={() => setView('questions')} className="min-h-10 rounded-lg border border-[var(--card-border)] px-3">题库管理</button>}
-            <button data-cue-shop-open type="button" onClick={() => setStandaloneShopOpen(true)} className="min-h-10 rounded-lg border border-[var(--card-border)] px-3">CUE 星空商店</button>
             {universeEnabled && <button type="button" onClick={() => setStarSummary('album')} className="min-h-10 rounded-lg border border-[var(--card-border)] px-3">我的星空收藏</button>}
           </div>
         </details>
@@ -2331,7 +2334,7 @@ export default function ScheduleControl() {
       </div>}
 
       {studyPreviewTask && <StudyTaskPreview task={studyPreviewTask} cues={state.cues} bank={questionBank} onClose={() => setStudyPreviewTask(null)} onStart={async (items) => (await startUnifiedStudy(items.some((item) => item.kind === 'cue') && items.some((item) => item.kind === 'question') ? 'mixed' : items.some((item) => item.kind === 'question') ? 'question' : 'cue', studyPreviewTask.subjectId ?? '', studyPreviewTask.scope?.unit ?? '', items, studyPreviewTask))} />}
-      {standaloneShopOpen && <StandaloneCueShop account={gameAccount} onAction={shopAction} animations={universeEnabled} onClose={() => { setStandaloneShopOpen(false); document.querySelector<HTMLButtonElement>('[data-cue-shop-open]')?.focus(); }} />}
+      {standaloneShopOpen && <StandaloneCueShop account={gameAccount} onAction={shopAction} animations={true} onClose={() => { setStandaloneShopOpen(false); document.querySelector<HTMLButtonElement>('[data-cue-shop-open]')?.focus(); }} />}
       {starSummary && universeEnabled && !cueStudyTask && !activeStudyDraft && <CueGamePanel account={gameAccount} onShopAction={shopAction} key={starSummary} initialAlbumOpen={starSummary === 'album'} summary reviews={state.cueReviews} cues={state.cues} records={state.learningRecords} onDismiss={() => setStarSummary(null)} />}
       {activeStudyDraft && <LearningSession transferLabels={cueTransferLabels} gameAccount={gameAccount} onShopAction={shopAction} starRecords={state.learningRecords} reviews={state.cueReviews} draft={activeStudyDraft} onDifficulty={changeCueDifficulty} cues={state.cues} bank={questionBank} onDraft={(draft) => commitQuestionBank({ ...questionBank, drafts: { ...questionBank.drafts, [draft.id]: draft } })} onRate={rateStudyItem} onMemo={saveCueMemo} memos={state.cueMemos} onClose={() => { setActiveStudyId(null); if (universeEnabled && activeStudyDraft.items.some((item) => item.kind === 'cue' && activeStudyDraft.assessments[itemKey(item)])) setStarSummary('summary'); }} onComplete={finishUnifiedStudy} />}
       {learningResult && <LearningCompletion result={learningResult} onClose={() => setLearningResult(null)} />}

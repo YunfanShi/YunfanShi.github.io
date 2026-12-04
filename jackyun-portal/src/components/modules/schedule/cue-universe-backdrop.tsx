@@ -34,7 +34,9 @@ export default function CueUniverseBackdrop({ stars, animations, highlight, cele
       return { ...cueGalaxyPoint(star.id), star, arrivedAt: arrivals.current.get(star.id) };
     });
     knownStars.current = new Set(stars.map((star) => star.id));
-    const dust = Array.from({ length: 1200 }, (_, i) => cueGalaxyPoint(`ambient-${i}`));
+    const device = navigator as Navigator & { deviceMemory?: number };
+    const lightweight = (device.deviceMemory !== undefined && device.deviceMemory <= 4) || (device.hardwareConcurrency > 0 && device.hardwareConcurrency <= 4);
+    const dust = Array.from({ length: lightweight ? 400 : 1200 }, (_, i) => cueGalaxyPoint(`ambient-${i}`));
     const extraPalette = theme === 'emerald' ? { dust: '#8ff2bb', haze: '#1a654349' } : theme === 'sunset' ? { dust: '#ffbb91', haze: '#843d3049' } : theme === 'nebula' ? { dust: '#aaa0ff', haze: '#43348459' } : undefined;
     const sprites = { stable: lightSprite(CUE_STAR_COLORS.stable), partial: lightSprite(CUE_STAR_COLORS.partial), unclear: lightSprite(CUE_STAR_COLORS.unclear), dust: lightSprite(extraPalette?.dust ?? (theme === 'aurora' ? '#99efd7' : theme === 'midnight' ? '#809ac9' : theme === 'pearl' ? '#dadfec' : theme === 'violet' ? '#c5a7ee' : theme === 'rose' ? '#eeb5cb' : theme === 'amber' ? '#edc68b' : '#a9bddb')) };
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -97,13 +99,13 @@ export default function CueUniverseBackdrop({ stars, animations, highlight, cele
     };
     const tick = (now: number) => {
       if (document.hidden || !moving()) { frame = 0; return; }
-      if (now - lastFrame >= 1000 / 30) { paint(now); lastFrame = now; }
+      if (now - lastFrame >= 1000 / (lightweight ? 15 : 30)) { paint(now); lastFrame = now; }
       frame = requestAnimationFrame(tick);
     };
     const refresh = () => { cancelAnimationFrame(frame); frame = 0; paint(performance.now()); if (!document.hidden && moving()) frame = requestAnimationFrame(tick); };
     const resize = () => {
       width = window.innerWidth; height = window.innerHeight;
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+      const ratio = Math.min(window.devicePixelRatio || 1, lightweight ? 1 : 1.5);
       canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0); refresh();
     };

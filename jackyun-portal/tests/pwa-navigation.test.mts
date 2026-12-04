@@ -13,6 +13,7 @@ function harness() {
   const requested: string[] = [];
   let lastWork: Promise<unknown>[] = [];
   let stalledUrl: string | undefined;
+  const connection = { effectiveType: '4g', saveData: false };
   const href = (key: string | Request) => typeof key === 'string' ? new URL(key, 'https://example.com').href : key.url;
   stores.set('jackyun-pwa-shell-v1', new Map([['https://example.com/offline.html', new Response('offline fallback')]]));
   const caches = {
@@ -27,7 +28,7 @@ function harness() {
   };
   runInNewContext(source, { URL, URLSearchParams, TextDecoder, Request, Response, Headers, AbortController, clearTimeout, caches,
     setTimeout: (callback: () => void, ms: number) => setTimeout(callback, stalledUrl ? 10 : ms),
-    self: { location: { origin: 'https://example.com' }, clients: { claim: async () => {} }, addEventListener: (name: string, handler: (event: unknown) => void) => handlers.set(name, handler) },
+    self: { navigator: { connection }, location: { origin: 'https://example.com' }, clients: { claim: async () => {} }, addEventListener: (name: string, handler: (event: unknown) => void) => handlers.set(name, handler) },
     fetch: async (request: string | Request, options: RequestInit) => {
       const url = href(request);
       requested.push(url);
@@ -50,6 +51,7 @@ function harness() {
     redirect: (value: boolean) => { redirect = value; },
     respond: (path: string, response: () => Response | Promise<Response>) => responses.set(href(path), response),
     stall: (path: string) => { stalledUrl = href(path); },
+    slow: () => { connection.effectiveType = '3g'; },
     agePage(path: string, minutes: number) {
       const page = stores.get('jackyun-pwa-pages-v10')?.get(href(path));
       page?.headers.set('X-JackYun-Cached-At', String(Date.now() - minutes * 60_000));
@@ -66,6 +68,14 @@ function harness() {
       const response = await result;
       if (waitForWork) await Promise.all(work);
       return response;
+    },
+    async asset(path: string) {
+      let result!: Promise<Response>;
+      const work: Promise<unknown>[] = [];
+      handlers.get('fetch')!({ request: new Request(href(path)), respondWith: (value: Promise<Response>) => { result = value; }, waitUntil: (value: Promise<unknown>) => { work.push(value); } });
+      const response = await result;
+      await Promise.all(work);
+      return response.text();
     },
     async finishBackgroundWork() { await Promise.all(lastWork); },
     async navigate(path: string) { return (await this.document(path)).text(); },
@@ -236,4 +246,34 @@ test('automatic preparation is limited to the main starting pages', async () => 
   const sw = harness();
   await sw.message({ type: 'WARM_OFFLINE_ROUTES' });
   assert.deepEqual(new Set(sw.requested), new Set(['/dashboard', '/schedule', '/study/tasks'].map(path => 'https://example.com' + path)));
+});
+
+
+test('an older saved study page opens immediately and refreshes in the background', async () => {
+  const sw = harness();
+  await sw.navigate('/schedule');
+  sw.agePage('/schedule', 10);
+  sw.slow();
+  sw.stall('/schedule');
+  const page = await sw.document('/schedule', { waitForWork: false });
+  assert.equal(await page.text(), 'page:https://example.com/schedule');
+  await sw.finishBackgroundWork();
+});
+
+
+test('visited pages reopen offline with their required scripts and styles', async () => {
+  const sw = harness();
+  const script = '/_next/static/chunks/study.js';
+  const css = '/_next/static/css/study.css';
+  const markup = `<link rel="stylesheet" href="${css}"><script src="${script}"></script>`;
+  sw.respond(script, () => new Response('study script', { headers: { 'Content-Type': 'text/javascript' } }));
+  sw.respond(css, () => new Response('study styles', { headers: { 'Content-Type': 'text/css' } }));
+  for (const path of ['/schedule', '/study', '/articles/example']) {
+    sw.respond(path, () => html(markup));
+    assert.equal(await sw.navigate(path), markup);
+  }
+  sw.connect(false);
+  for (const path of ['/schedule', '/study', '/articles/example']) assert.equal(await sw.navigate(path), markup);
+  assert.equal(await sw.asset(script), 'study script');
+  assert.equal(await sw.asset(css), 'study styles');
 });
