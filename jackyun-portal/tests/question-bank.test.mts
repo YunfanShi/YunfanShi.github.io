@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  applyQuestionOperations, buildStudyQueue, checkQuestionAnswer, copyCueToQuestion, emptyQuestionBank, emptyResponse,
+  applyQuestionOperations, buildStudyQueue, checkQuestionAnswer, copyCueToQuestion, cueQuestionMigration, emptyQuestionBank, emptyResponse,
   itemKey, parseQuestionImport, questionMatchesFilter, questionReviewTasks, readQuestionBank, reconcileQuestionSubjects, reconcileStudyDraft, recordQuestionAttempt, removeQuestion,
   type QuestionBankState, type QuestionContent, type StudyDraft,
 } from '../src/lib/learning/question-bank.ts';
@@ -304,4 +304,39 @@ test('question images round trip with answer placement and remain frozen in atte
     assert.throws(() => applyQuestionOperations(bank, [{ action: 'update', id: 'q1', changes: { images: [{ ...image, url }] } }], at, () => 'unused'), /图片/);
   }
   assert.throws(() => applyQuestionOperations(bank, [{ action: 'update', id: 'q1', changes: { images: Array.from({ length: 7 }, (_, index) => ({ ...image, id: `${index}` })) } }], at, () => 'unused'), /图片/);
+});
+
+
+test('AI JSON preserves question skill classification and can update or clear it', () => {
+  const created = parseQuestionImport({version: 1, operations: [{action: 'create', question: {...content, skill: 'calculation'}}]}, emptyQuestionBank());
+  let bank = applyQuestionOperations(emptyQuestionBank(), created, at, () => 'skill-q');
+  assert.equal(bank.questions[0].skill, 'calculation');
+  const update = parseQuestionImport({version: 1, operations: [{action: 'update', id: 'skill-q', changes: {skill: 'data-analysis'}}]}, bank);
+  bank = applyQuestionOperations(bank, update, at, () => 'unused');
+  assert.equal(bank.questions[0].skill, 'data-analysis');
+  const clear = parseQuestionImport({version: 1, operations: [{action: 'update', id: 'skill-q', changes: {skill: null}}]}, bank);
+  assert.equal(applyQuestionOperations(bank, clear, at, () => 'unused').questions[0].skill, undefined);
+  assert.throws(() => parseQuestionImport({version: 1, operations: [{action: 'create', question: {...content, skill: 'invented'}}]}, emptyQuestionBank()), /skill/);
+});
+
+test('CUE migration copies selected questions once and preserves the source', () => {
+  const source = cue();
+  const operations = cueQuestionMigration([source, source], emptyQuestionBank());
+  assert.equal(operations.length, 1);
+  const bank = applyQuestionOperations(emptyQuestionBank(), operations, at, () => 'copied');
+  assert.equal(bank.questions[0].sourceCueId, source.id);
+  assert.deepEqual(bank.questions[0].linkedCueIds, [source.id]);
+  assert.equal(cueQuestionMigration([source], bank).length, 0);
+  assert.equal(source.prompt, 'Define force');
+});
+
+
+test('JSON migration uses real CUE identity and rejects duplicates', () => {
+  const source = cue();
+  const input = {version: 1, operations: [{action: 'migrate', cueId: source.id}]};
+  assert.throws(() => parseQuestionImport(input, emptyQuestionBank(), []), /cueId/);
+  const ops = parseQuestionImport(input, emptyQuestionBank(), [source]);
+  const bank = applyQuestionOperations(emptyQuestionBank(), ops, at, () => 'migrated');
+  assert.equal(bank.questions[0].sourceCueId, source.id);
+  assert.throws(() => parseQuestionImport(input, bank, [source]), /已迁移/);
 });

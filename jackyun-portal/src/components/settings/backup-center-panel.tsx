@@ -4,7 +4,7 @@ import { captureRepositoryContext, workspaceStorage, migrateLegacyStorage } from
 
 import { siteConfirm } from '@/lib/site-dialog';
 import { useCallback, useEffect, useState } from 'react';
-import { uploadLocalPageBackup, downloadBackupVersionAsLocalShare, listBackupVersions, type BackupVersion } from '@/actions/backup-center';
+import { downloadBackupVersionAsLocalShare, listBackupVersions, type BackupVersion } from '@/actions/backup-center';
 import { BACKUP_PAGES, isBackupableLegacyKey, type BackupPage } from '@/lib/backup/pages';
 import { CLOUD_STATE_APPLIED_EVENT } from '@/lib/local-workspace';
 import { getSetting, getSyncArchiveData, queueV5RestoreTargets, restoreSyncArchiveData } from '@/lib/sync/outbox';
@@ -273,7 +273,7 @@ export default function BackupCenterPanel({ userId, cloudEnabled = true }: { use
       })}>{busy?'正在处理…':'手动迁移旧数据'}</button>
     </section>
     {page === 'schedule' && <ScheduleDataBlocksPanel owner={localOwner} />}
-    <p className="text-sm leading-6 text-[var(--muted-foreground)]">有实际数据的页面修改后会自动保存本机恢复点，每页保留最近十个版本；版本以增量记录为主，并定期加入完整恢复点。空页面不占用备份名额。登录后可手动把当前页面上传为服务器备份；服务器备份不会自动下载到本机。</p>
+    <p className="text-sm leading-6 text-[var(--muted-foreground)]">有实际数据的页面修改后会自动保存本机恢复点，每页保留最近十个版本；版本以增量记录为主，并定期加入完整恢复点。空页面不占用备份名额。学习数据和页面配置只保存在本机；可导出 JSON 到自己的设备。已有服务器备份可按需查看。</p>
     <p className="text-sm leading-6 text-[var(--muted-foreground)]">本机归档包含工作区记录、离线任务队列、同步 outbox 与冲突，并按当前账号隔离。导入会合并未确认操作，不覆盖本机已有修改；云端专属且未下载的数据不在本机归档内。</p>
     <div className="flex flex-wrap items-end gap-3">
       <label className="grid gap-1 text-sm">页面
@@ -281,7 +281,6 @@ export default function BackupCenterPanel({ userId, cloudEnabled = true }: { use
           {BACKUP_PAGES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
         </select>
       </label>
-      {cloudEnabled && <button type="button" disabled={busy} onClick={() => void run(async () => { const values=localPageValues(workspaceStorage.snapshot(),page); if(!(await siteConfirm(`把“${BACKUP_PAGES.find(item=>item.id===page)?.label??page}”的 ${Object.keys(values).length} 项本地数据上传到服务器，保存为备份？此操作不会改动本机或触发下载。`)))return; await uploadLocalPageBackup(page,values); await load(); setMessage('当前本地页面已上传为服务器备份；本机数据未改动。'); })} className="rounded-lg bg-[#4285F4] px-4 py-2 text-sm font-medium text-white disabled:opacity-50">上传本地页面到服务器备份</button>}
       <button type="button" disabled={busy} onClick={() => void exportAllLocalData()} className="rounded-lg border border-[var(--card-border)] px-4 py-2 text-sm disabled:opacity-50">导出本机数据与待同步队列</button>
       <label className={`cursor-pointer rounded-lg border border-[var(--card-border)] px-4 py-2 text-sm ${busy ? 'pointer-events-none opacity-50' : ''}`}>导入本机恢复归档<input type="file" accept="application/json,.json" disabled={busy} className="hidden" onChange={(event) => { void importAllLocalData(event.target.files?.[0]); event.target.value = ''; }} /></label>
       <button type="button" disabled={busy} onClick={() => void run(async () => {

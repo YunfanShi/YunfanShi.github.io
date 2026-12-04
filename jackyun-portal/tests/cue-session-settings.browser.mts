@@ -40,7 +40,7 @@ try {
     await page.getByRole('region',{name:'CUE 学习预览'}).getByRole('button',{name:/继续/}).click();
     const reopened=page.getByRole('dialog').filter({has:page.locator('[data-cue-study-page]')});await reopened.locator('[data-cue-practice-settings] summary').click();
     assert.equal(await reopened.getByRole('checkbox',{name:'自动进入间隔重练'}).isChecked(),true);
-    assert.equal(await reopened.getByRole('combobox',{name:'重练触发方式'}).inputValue(),'questions');
+    assert.equal(await reopened.getByRole('combobox',{name:'重练触发方式'}).inputValue(),'adaptive');
     results.push({automatic,insertedExpectedCue:true,noticeRetained:true,sessionOnly:true,errors});assert.deepEqual(errors,[]);await context.close();
   }
   const context=await browser.newContext();await context.addInitScript(value=>{if(!localStorage.getItem('jackyun_schedule_control_v1'))localStorage.setItem('jackyun_schedule_control_v1',JSON.stringify(value));},seed);

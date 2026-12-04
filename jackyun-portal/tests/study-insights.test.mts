@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CUE_RULES, QUESTION_RULES, cueImportPrompt, questionExportOperations, questionImportPrompt, weakQuestionGenerationPrompt } from '../src/lib/learning/study-prompts.ts';
+import { CUE_RULES, QUESTION_RULES, cueImportPrompt, cueQuestionGenerationPrompt, questionExportOperations, questionImportPrompt, weakQuestionGenerationPrompt } from '../src/lib/learning/study-prompts.ts';
 import { studyEvidence, studyMetrics, studyReportData } from '../src/lib/learning/study-insights.ts';
 import { applyQuestionOperations, emptyQuestionBank, parseQuestionImport, readQuestionBank, validateQuestion, recordQuestionAttempt, emptyResponse } from '../src/lib/learning/question-bank.ts';
 import { createEmptyScheduleState, type StudyCue } from '../src/lib/learning/schedule-control.ts';
@@ -58,4 +58,33 @@ test('separate Cue and question prompts retain their own rules and compatible da
   const operations = parseQuestionImport(JSON.parse(JSON.stringify(exported)), bank);
   assert.equal(operations[0].action, 'update');
   if (operations[0].action === 'update') assert.equal(operations[0].changes.images?.[0].url, 'data:image/png;base64,AAAA');
+});
+
+
+test('CUE-based practice prompt creates linked multiple-choice questions without copying other user data', () => {
+  const cue = { id: 'cue-1', subjectId: 'physics', subjectName: 'Physics', unit: 'Forces', prompt: 'Explain force', answer: 'A force changes motion', markingPoints: ['acceleration'] } as StudyCue;
+  const prompt = cueQuestionGenerationPrompt(cue, [], 7);
+  assert.match(prompt, /生成 7 道/);
+  assert.ok(prompt.includes('["cue-1"]'));
+  assert.match(prompt, /不要修改或新增 CUE/);
+  assert.match(prompt, /correctChoices/);
+});
+
+
+test('CUE generation requests explicit English questions and consistent bilingual explanations', () => {
+  assert.match(CUE_RULES, /prompt 和 subtitle 只用英文/);
+  assert.match(CUE_RULES, /中文解释/);
+  assert.match(CUE_RULES, /每个必需评分点必须能从题干要求推知/);
+  assert.match(QUESTION_RULES, /题干和选项使用英文/);
+});
+
+
+test('generation rules prioritize notes, reconcile progress, and exclude past papers', () => {
+  for (const rules of [CUE_RULES, QUESTION_RULES]) {
+    assert.match(rules, /Notes/);
+    assert.match(rules, /Learning Progress/);
+    assert.match(rules, /不要读取或使用 Past Papers/);
+    assert.match(rules, /Notion Study Tracking/);
+    assert.match(rules, /不可访问或未提供/);
+  }
 });

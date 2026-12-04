@@ -307,7 +307,7 @@ self.addEventListener('fetch', (event) => {
           cachedRoute = await savedPage(cache, routeKey);
         } catch {}
       }
-      if (!reload && cachedRoute && CACHE_FIRST_ROUTES.has(url.pathname) && pageAge(cachedRoute) < PAGE_FAST_WINDOW && generation === cacheGeneration) {
+      if (!reload && cachedRoute && CACHE_FIRST_ROUTES.has(url.pathname) && generation === cacheGeneration) {
         if (self.navigator?.onLine !== false && pageAge(cachedRoute) >= PAGE_REFRESH_INTERVAL) {
           event.waitUntil(refreshPage(cache, routeKey, generation));
         }

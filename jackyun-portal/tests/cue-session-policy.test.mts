@@ -5,8 +5,11 @@ import { createEmptyScheduleState, tasksForDate, type StudyCue } from '../src/li
 import { readScheduleState } from '../src/lib/learning/workspace-reader.ts';
 import { normalizeDidaTasks, didaTasksForDate } from '../src/lib/integrations/dida-schedule.ts';
 
+test('adaptive retry is the default for a new session', () => {
+  assert.equal(defaultCuePracticePolicy.trigger, 'adaptive');
+});
 test('question policy waits for five other retrievals even after the clock deadline', () => {
-  const policy = defaultCuePracticePolicy;
+  const policy = { ...defaultCuePracticePolicy, trigger: 'questions' as const };
   let state = rateCuePractice(emptyCuePractice(), 'wrong', 'unclear', true, 0, () => 0, policy);
   assert.equal(dueCuePractice(state, 999_999, undefined, false, policy), undefined);
   for (let i=0;i<4;i++) state = rateCuePractice(state, `ok${i}`, 'stable', true, 0, () => 0, policy);

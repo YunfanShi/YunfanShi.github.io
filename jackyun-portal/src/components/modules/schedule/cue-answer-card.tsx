@@ -21,6 +21,8 @@ export default function CueAnswerCardPanel({ sessionId, cue, card, previousCards
   const [text, setText] = useState(card?.text ?? '');
   const [history, setHistory] = useState<CueAnswerDraftHistory>(() => ({ text: card?.text ?? '', versions: [{ text: card?.text ?? '', savedAt: '' }], activeIndex: 0 }));
   const [savedLocally, setSavedLocally] = useState(true);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const historyRef = useRef(history);
   const checkpointTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hydrated = useRef(false);
@@ -31,20 +33,30 @@ export default function CueAnswerCardPanel({ sessionId, cue, card, previousCards
   }, [sessionId, cue.id]);
   const checkpoint = useCallback(() => {
     if (checkpointTimer.current) clearTimeout(checkpointTimer.current);
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    setSavingDraft(false);
     checkpointTimer.current = null;
     updateHistory(checkpointCueAnswerDraft(historyRef.current, new Date().toISOString()));
   }, [updateHistory]);
   const saveDraft = useCallback((value: string) => {
     const branch = historyRef.current.versions.slice(0, historyRef.current.activeIndex + 1);
     const next = { ...historyRef.current, text: value.slice(0, 10_000), versions: branch, activeIndex: branch.length - 1 };
-    updateHistory(next);
+    updateHistory(next, false);
     setText(next.text);
+    setSavingDraft(true);
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      saveTimer.current = null;
+      setSavedLocally(writeCueAnswerDraftHistory(sessionId, cue.id, historyRef.current));
+      setSavingDraft(false);
+    }, 250);
     if (checkpointTimer.current) clearTimeout(checkpointTimer.current);
     checkpointTimer.current = setTimeout(() => {
       checkpointTimer.current = null;
       updateHistory(checkpointCueAnswerDraft(historyRef.current, new Date().toISOString()));
     }, CUE_ANSWER_DRAFT_HISTORY_DELAY);
-  }, [updateHistory]);
+  }, [updateHistory, sessionId, cue.id]);
   useEffect(() => {
     if (hydrated.current) return;
     hydrated.current = true;
@@ -57,8 +69,8 @@ export default function CueAnswerCardPanel({ sessionId, cue, card, previousCards
   useEffect(() => {
     const flush = () => checkpoint();
     window.addEventListener('pagehide', flush);
-    return () => { window.removeEventListener('pagehide', flush); if (checkpointTimer.current) clearTimeout(checkpointTimer.current); };
-  }, [checkpoint]);
+    return () => { window.removeEventListener('pagehide', flush); if (checkpointTimer.current) clearTimeout(checkpointTimer.current); if (saveTimer.current) { clearTimeout(saveTimer.current); writeCueAnswerDraftHistory(sessionId, cue.id, checkpointCueAnswerDraft(historyRef.current, new Date().toISOString())); } };
+  }, [checkpoint, sessionId, cue.id]);
   const [compositionText, setCompositionText] = useState<string | null>(null);
   const acceptInput = (value: string, inserted?: string | null) => {
     const result = cueAnswerInput(compositionText ?? text, value, inserted);
@@ -112,7 +124,7 @@ export default function CueAnswerCardPanel({ sessionId, cue, card, previousCards
         if (compositionText !== null || (event.nativeEvent as InputEvent).isComposing) { setCompositionText(event.target.value); saveDraft(event.target.value); }
         else acceptInput(event.target.value, (event.nativeEvent as InputEvent).data);
       }} placeholder="先独立回忆，再写下答案或解题过程。支持 LaTeX。" /></label>
-      <div className="flex flex-wrap items-center gap-2"><button type="button" aria-label="恢复较旧版本" title="恢复较旧版本" disabled={history.activeIndex <= 0} onClick={() => { if (checkpointTimer.current) clearTimeout(checkpointTimer.current); checkpointTimer.current = null; const next = moveCueAnswerDraftHistory(historyRef.current, -1); updateHistory(next); setText(next.text); }} className="min-h-11 rounded-xl border border-[var(--card-border)] px-3 text-sm disabled:opacity-40">较旧版本</button><button type="button" aria-label="恢复较新版本" title="恢复较新版本" disabled={history.activeIndex >= history.versions.length - 1} onClick={() => { if (checkpointTimer.current) clearTimeout(checkpointTimer.current); checkpointTimer.current = null; const next = moveCueAnswerDraftHistory(historyRef.current, 1); updateHistory(next); setText(next.text); }} className="min-h-11 rounded-xl border border-[var(--card-border)] px-3 text-sm disabled:opacity-40">较新版本</button><span className="text-xs text-[var(--muted-foreground)]">本机版本 {history.activeIndex + 1}/{history.versions.length}</span><button disabled={!text.trim()} onClick={() => { checkpoint(); onCompare(text); }} className="min-h-11 rounded-xl bg-[var(--brand)] px-4 text-sm font-semibold text-white disabled:opacity-40">{comparison ? '重新对照答案' : '写完了，对照答案'}</button><span className="text-xs text-[var(--muted-foreground)]">{text ? `${text.length} 字符 · ${savedLocally ? '本机已保存' : '本机保存失败'}` : '空白时不比较'}</span></div>
+      <div className="flex flex-wrap items-center gap-2"><button type="button" aria-label="恢复较旧版本" title="恢复较旧版本" disabled={history.activeIndex <= 0} onClick={() => { if (checkpointTimer.current) clearTimeout(checkpointTimer.current); checkpointTimer.current = null; const next = moveCueAnswerDraftHistory(historyRef.current, -1); updateHistory(next); setText(next.text); }} className="min-h-11 rounded-xl border border-[var(--card-border)] px-3 text-sm disabled:opacity-40">较旧版本</button><button type="button" aria-label="恢复较新版本" title="恢复较新版本" disabled={history.activeIndex >= history.versions.length - 1} onClick={() => { if (checkpointTimer.current) clearTimeout(checkpointTimer.current); checkpointTimer.current = null; const next = moveCueAnswerDraftHistory(historyRef.current, 1); updateHistory(next); setText(next.text); }} className="min-h-11 rounded-xl border border-[var(--card-border)] px-3 text-sm disabled:opacity-40">较新版本</button><span className="text-xs text-[var(--muted-foreground)]">本机版本 {history.activeIndex + 1}/{history.versions.length}</span><button disabled={!text.trim()} onClick={() => { checkpoint(); onCompare(text); }} className="min-h-11 rounded-xl bg-[var(--brand)] px-4 text-sm font-semibold text-white disabled:opacity-40">{comparison ? '重新对照答案' : '写完了，对照答案'}</button><span className="text-xs text-[var(--muted-foreground)]">{text ? `${text.length} 字符 · ${savingDraft ? '正在保存' : savedLocally ? '本机已保存' : '本机保存失败'}` : '空白时不比较'}</span></div>
       {comparison && <section className={styles.answerComparison} aria-label="作答对照">
         <p className="text-xs text-[var(--muted-foreground)]">本地已自动对比 · 可调整 MS · 掌握状态仍由你选择{comparison.version !== (cue.version ?? 1) ? ` · 参考内容为提交时 v${comparison.version}，可重新对照最新版本` : ''}</p>
         <div className="mt-3 flex flex-wrap gap-2">
