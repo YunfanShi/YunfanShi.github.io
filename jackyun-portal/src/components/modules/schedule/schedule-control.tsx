@@ -2282,6 +2282,7 @@ export default function ScheduleControl() {
 
       {view === 'records' && <StudyInsights state={state} bank={questionBank} signedIn={signedIn} onChange={setState} />}
       <LearningAssistant state={state} signedIn={signedIn} visible={view === 'records'} onChange={setState} />
+      {view === 'cue' && <div className="mt-5 grid gap-3 sm:grid-cols-2"><div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4"><p className="text-xs font-semibold text-[var(--brand)]">知识</p><h2 className="mt-1 font-semibold">CUE 知识学习</h2><p className="mt-1 text-sm text-[var(--muted-foreground)]">回忆概念、定义与方法，从下方开始学习。</p></div><button type="button" onClick={() => setView('questions')} className="rounded-2xl border border-[var(--brand)] bg-[var(--card)] p-4 text-left hover:bg-blue-50 dark:hover:bg-blue-950/30"><span className="text-xs font-semibold text-[var(--brand)]">练习</span><strong className="mt-1 block">题库 · 导入与关联知识点 →</strong><span className="mt-1 block text-sm text-[var(--muted-foreground)]">先生成或导入题目，也可以随时关联已有 CUE。</span></button></div>}
       {view === 'cue' && ready && <CueEntryPreview key={entryParams} state={state} bank={questionBank} onStart={(items, subject, unit) => startUnifiedStudy(items.some(item => item.kind === 'question') ? items.some(item => item.kind === 'cue') ? 'mixed' : 'question' : 'cue', subject, unit, items, undefined, false)} onResumeCue={(draft) => setCueStudyTask(draft.task)} onResumeMixed={resumeUnifiedStudy} onSchedule={scheduleCueBudget} />}
       {view === 'cue' && <>
         {ready && (cueDrafts.length > 0 || Object.keys(questionBank.drafts).length > 0) && <details className="my-3 rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-2">
@@ -2318,7 +2319,7 @@ export default function ScheduleControl() {
           </div>
         </details>
       </>}
-      {view === 'questions' && !questionBankError && <QuestionBankManager bank={questionBank} catalog={state.learningCatalog} cues={state.cues} onChange={changeQuestionBank} onCatalog={() => setCatalogDialog(true)} />}
+      {view === 'questions' && !questionBankError && <QuestionBankManager bank={questionBank} catalog={state.learningCatalog} cues={state.cues} onChange={changeQuestionBank} onCatalog={() => setCatalogDialog(true)} onPractice={(cue, ids) => void startUnifiedStudy('question', cue.subjectId, cue.unit, ids.map(id => ({ kind: 'question', id })))} />}
       {questionBankError && <p role="alert" className="mt-4 rounded-xl border border-rose-300 p-4 text-sm text-rose-600">{questionBankError}。请通过备份中心检查或恢复题库数据。</p>}
 
 

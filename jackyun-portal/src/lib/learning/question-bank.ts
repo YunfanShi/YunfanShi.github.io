@@ -3,6 +3,8 @@ import { isCueMasteryPaused, isCueSkippedToday, addCalendarDays, dateKey, matchL
 
 export const QUESTION_BANK_KEY = 'jackyun_schedule_questions_v1';
 export type QuestionType = 'single' | 'multiple' | 'boolean' | 'written';
+export const QUESTION_SKILLS = ['concept', 'calculation', 'explanation', 'application', 'comparison', 'proof', 'data-analysis', 'diagram', 'debugging', 'case-study', 'other'] as const;
+export type QuestionSkill = typeof QUESTION_SKILLS[number];
 export type QuestionSourceKind = 'pq-instruction' | 'pq-error' | 'pq-example' | 'ai-generated' | 'other';
 export type StudyMode = 'cue' | 'question' | 'mixed';
 export interface StudyItemRef { kind: 'cue' | 'question'; id: string }
@@ -16,6 +18,7 @@ export interface StudyQuestion {
   unit: string;
   subsection: string;
   type: QuestionType;
+  skill?: QuestionSkill;
   prompt: string;
   choices: string[];
   correctChoices: number[];
@@ -112,6 +115,7 @@ export function validateQuestion(value: unknown): QuestionContent {
   };
   const type = raw.type as QuestionType;
   if (!['single', 'multiple', 'boolean', 'written'].includes(type)) throw new Error('题型必须为 single / multiple / boolean / written。');
+  if (raw.skill != null && !QUESTION_SKILLS.includes(raw.skill as QuestionSkill)) throw new Error('skill 不是支持的题目能力类型。');
   const choices = type === 'boolean' ? ['正确', '错误'] : strings(raw.choices ?? [], 'choices');
   if (['single', 'multiple'].includes(type) && (choices.length < 2 || choices.length > 10 || choices.some((choice) => !choice))) throw new Error('选择题需要 2–10 个非空选项。');
   const correctChoices = raw.correctChoices ?? [];
@@ -127,6 +131,7 @@ export function validateQuestion(value: unknown): QuestionContent {
   if (text('code') && !/^[A-Z0-9]{1,4}-[A-Z0-9]{3,6}$/.test(text('code'))) throw new Error('短编号格式为科目前缀-序号，例如 MA-001。');
   return {
     ...(text('code') ? { code: text('code') } : {}), ...(images.length ? { images: images as QuestionImage[] } : {}), ...(imageRequests.length ? { imageRequests: imageRequests as QuestionImageRequest[] } : {}),
+    ...(raw.skill ? { skill: raw.skill as QuestionSkill } : {}),
     subjectId: text('subjectId', true), subjectName: text('subjectName', true), unit: text('unit', true), subsection: text('subsection'), type,
     prompt: text('prompt', true), choices: type === 'written' ? [] : choices, correctChoices: [...correctChoices].sort((a, b) => a - b),
     answer: text('answer'), explanation: text('explanation'), markingPoints: strings(raw.markingPoints ?? [], 'markingPoints'),
@@ -136,14 +141,22 @@ export function validateQuestion(value: unknown): QuestionContent {
     ...(text('sourceCueId') ? { sourceCueId: text('sourceCueId') } : {}), ...(raw.maxScore !== undefined ? { maxScore: raw.maxScore as number } : {}),
   };
 }
-export function parseQuestionImport(input: unknown, bank: QuestionBankState): QuestionOperation[] {
+export function parseQuestionImport(input: unknown, bank: QuestionBankState, cues: StudyCue[] = []): QuestionOperation[] {
   const raw = object(input);
   if (raw.version !== 1 || !Array.isArray(raw.operations) || !raw.operations.length) throw new Error('需要 version: 1 和非空 operations。');
   const updated = new Set<string>();
+  const migrated = new Set(bank.questions.flatMap(question => question.sourceCueId ? [question.sourceCueId] : []));
   if (raw.operations.length > 200) throw new Error('一次最多导入 200 项，请分批导入。');
   return raw.operations.map((value, index) => {
     try {
       const operation = object(value);
+      if (operation.action === 'migrate') {
+        const cue = cues.find(item => item.id === operation.cueId);
+        if (!cue) throw new Error('迁移需要现有的 cueId。');
+        if (migrated.has(cue.id)) throw new Error('该 CUE 已迁移或在本次导入中重复。');
+        migrated.add(cue.id);
+        return { action: 'create', question: validateQuestion(copyCueToQuestion(cue)) };
+      }
       if (operation.action === 'create') {
         if (operation.question === undefined) throw new Error(typeof operation.prompt === 'string' && ('display' in operation || 'subtitle' in operation)
           ? '题库 create 缺少 question 对象。这份操作把 prompt 等字段直接写在顶层，属于知识 CUE 格式；请到 CUE 管理导入，或按题库模板让 AI 重新生成完整练习题。'
@@ -155,7 +168,7 @@ export function parseQuestionImport(input: unknown, bank: QuestionBankState): Qu
       if (!question || updated.has(question.id)) throw new Error('修改 id 不存在或在本次导入中重复。');
       updated.add(question.id);
       const changes = object(operation.changes);
-      const allowed = new Set(['subjectId', 'subjectName', 'unit', 'subsection', 'type', 'prompt', 'choices', 'correctChoices', 'answer', 'explanation', 'markingPoints', 'source', 'sourceKind', 'number', 'maxScore', 'linkedCueIds', 'sourceCueId', 'images', 'imageRequests']);
+      const allowed = new Set(['subjectId', 'subjectName', 'unit', 'subsection', 'type', 'skill', 'prompt', 'choices', 'correctChoices', 'answer', 'explanation', 'markingPoints', 'source', 'sourceKind', 'number', 'maxScore', 'linkedCueIds', 'sourceCueId', 'images', 'imageRequests']);
       if (Object.keys(changes).some((key) => !allowed.has(key))) throw new Error('changes 包含不支持的字段。');
       validateQuestion({ ...question, ...changes });
       return { action: 'update', id: question.id, changes: changes as Partial<QuestionContent> };
@@ -185,6 +198,16 @@ export function copyCueToQuestion(cue: StudyCue): QuestionContent {
     correctChoices: cue.correctChoice !== undefined ? [cue.correctChoice] : [], answer: cue.answer ?? '', explanation: cue.subtitle ?? '',
     markingPoints: [...cue.markingPoints], linkedCueIds: [cue.id], sourceCueId: cue.id,
   };
+}
+/** Prepare an explicit, non-destructive migration; previously copied CUEs are skipped. */
+export function cueQuestionMigration(cues: StudyCue[], bank: QuestionBankState): QuestionOperation[] {
+  const existing = new Set(bank.questions.map(question => question.sourceCueId).filter(Boolean));
+  const selected = new Set<string>();
+  return cues.flatMap(cue => {
+    if (existing.has(cue.id) || selected.has(cue.id)) return [];
+    selected.add(cue.id);
+    return [{ action: 'create' as const, question: validateQuestion(copyCueToQuestion(cue)) }];
+  });
 }
 export function checkQuestionAnswer(question: StudyQuestion, response: QuestionResponse): boolean | null {
   if (question.type === 'written' || !question.correctChoices.length || !response.submitted || response.paper) return null;
