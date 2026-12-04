@@ -77,3 +77,14 @@ test('CUE generation requests explicit English questions and consistent bilingua
   assert.match(CUE_RULES, /每个必需评分点必须能从题干要求推知/);
   assert.match(QUESTION_RULES, /题干和选项使用英文/);
 });
+
+
+test('generation rules prioritize notes, reconcile progress, and exclude past papers', () => {
+  for (const rules of [CUE_RULES, QUESTION_RULES]) {
+    assert.match(rules, /Notes/);
+    assert.match(rules, /Learning Progress/);
+    assert.match(rules, /不要读取或使用 Past Papers/);
+    assert.match(rules, /Notion Study Tracking/);
+    assert.match(rules, /不可访问或未提供/);
+  }
+});

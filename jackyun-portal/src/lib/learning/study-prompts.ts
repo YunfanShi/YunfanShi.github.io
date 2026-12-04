@@ -1,7 +1,15 @@
 import { cueBulkImportTemplate, type StudyCue, type LearningCatalogSubject } from './schedule-control.ts';
 import type { QuestionAttempt, StudyQuestion } from './question-bank.ts';
 
+export const STUDY_SOURCE_RULES = [
+  '资料优先级：先阅读用户提供或已授权可访问的当前科目 Notes，以课堂实际内容和深度为主；Learning Progress 只作进度线索，可能滞后，不把它当作唯一或绝对边界。',
+  '交叉核对 Books、PPTs、纸质或电子 Homework、Other Materials、Syllabus、Topic Questions 和 Practice Papers 中与本次范围有关的资料。不要读取或使用 Past Papers；如资料缺失、不可访问或未提供，不声称已经读过，列明缺口并请用户补充。',
+  '可参考用户提供或已授权访问的 Notion Study Tracking 中 On-Campus Courses 错题记录的科目、错因、原题与作答及修复记录；用于识别真实薄弱点，产生新变式或必要知识 CUE。不要把错题中的题设不完整内容补成事实，不泄露未见测试的答案。',
+  '进度不一致时对照来源日期和实际笔记、作业内容；无法确认是否已学时先询问，注明依据，不根据旧表格、教材目录或考纲单独推断。用户明确限定的范围优先。',
+].join('\n');
+
 export const CUE_RULES = [
+  STUDY_SOURCE_RULES,
   '真题考查：examStatus 只用 unknown（未标注）、tested（考过）、not-tested（尚未考过）；examHistory 写明考试局、年份/季节、卷号、题号和核对范围。未提供可靠依据时使用 unknown 或省略，不把练习经历当真题、不猜测考没考过。',
   '深度理解：仅当诊断或用户指出实际理解漏洞时，按需添加 deepUnderstanding：{gap, definition?, principle?, conditions?, transfer?}；每个维度为 {question,answer}，分别检查是什么、为什么成立、适用条件、条件变化。不要全部旧 Cue 重做，不强制四项，不把参考解释泄露在问题中。独立训练先让用户尝试，按需给最小提示，然后隐藏提示独立完成，再以不同情境的新题验证。',
   '来源：可填写 sourceKind（ChatGPT/book/teacher/website 等）、source（真实书名与版本、课件或对话名称）、sourceLocation（章节、页码、题号，或对话日期与消息定位）、sourceUrl（真实 http/https 链接）。仅记录能核实的来源，不虚构页码、模型版本或链接；不确定时留空。',
@@ -19,6 +27,7 @@ export const CUE_RULES = [
 ].join('\n');
 
 export const QUESTION_RULES = [
+  STUDY_SOURCE_RULES,
   'QUESTION BANK RULES v1：根据用户提供的题目、当前笔记和明确要求，整理、生成或修改 JackYun 独立练习题库。目标是完整题目练习：看到题干及配图即可作答，提交后可核对答案、过程和得分点。',
   '资料与范围：优先忠实整理用户给出的原题，保留原意、题设、数值、单位、符号、选项顺序、图表引用和小问。练习范围以当前已学资料为准；只有用户明确要求时才新编题目或变式，不冒充教材原题、真题或官方答案。不确定学科、单元、原题内容或资料含义时先问，不猜测。',
   'PQ 文档结构：INSTRUCTIONS 是用户写下的易错提醒，逐条辨别它具体考查的技能，设计至少一道有条件、有唯一核对依据的验证题；不要直接把提醒原句当题干，也不要把待验证规则泄露在题干。若提醒可能不准确，先据提供的课程资料核对，不能核实时提问，不把它当标准答案。ERROR QUESTIONS 优先保留可读取的原题；USEFUL EXAMPLES 可改成检验相同方法的新数值练习，但须标明由例题改编。重复提醒可用一题覆盖并在解析中说明对应要点。',
