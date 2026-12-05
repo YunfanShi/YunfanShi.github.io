@@ -312,3 +312,44 @@ test('skipping an ungraded retry also visits the full queue rather than bouncing
   for(let i=0;i<4;i++) { state=enterCuePractice(state,600_000,state.active,undefined,true);visited.push(state.active); }
   assert.deepEqual(visited,['a','b','c','d']);assert.equal(state.completed,4);
 });
+
+test('adaptive retries leave more room after repeated failures and keep a stable saved gap', () => {
+  const policy = { trigger: 'adaptive' as const, questions: 5, minutes: 5 };
+  let state = rateCuePractice(emptyCuePractice(), 'a', 'unclear', true, 0, () => 0.5, policy);
+  state = enterCuePractice({ ...state, completed: 10 }, 0, undefined, 'next', false, false, policy);
+  state = rateCuePractice(state, 'a', 'unclear', true, 0, () => 0.5, policy);
+  const firstGap = state.pending[0].after - state.completed;
+  state = enterCuePractice({ ...state, completed: state.pending[0].after }, 0, undefined, 'next', false, false, policy);
+  state = rateCuePractice(state, 'a', 'unclear', true, 0, () => 0.5, policy);
+  assert.equal(state.pending[0].after - state.completed, firstGap + 2);
+  assert.deepEqual(normalizeCuePractice(JSON.parse(JSON.stringify(state)), {}, 100), state);
+});
+
+test('adaptive automatic retries allow breathing room and prefer the oldest due item', () => {
+  const policy = { trigger: 'adaptive' as const, questions: 5, minutes: 5 };
+  const state = { completed: 10, lastAutomaticCompleted: 9, pending: [{ cueId: 'later', after: 10, availableAt: 0, policy: 3 as const }, { cueId: 'earlier', after: 8, availableAt: 0, policy: 3 as const }] };
+  assert.equal(dueCuePractice(state, 0, undefined, false, policy), undefined);
+  assert.equal(dueCuePractice({ ...state, completed: 11 }, 0, undefined, false, policy)?.cueId, 'earlier');
+  assert.equal(enterCuePractice(state, 0, undefined, undefined, true, false, policy, false, true).active, 'later');
+  assert.ok(dueCuePractice(state, 0, undefined, false, { ...policy, trigger: 'questions' }));
+});
+
+test('adaptive automatic practice presents two different items and returns after both ratings', () => {
+  const policy = { trigger: 'adaptive' as const, questions: 5, minutes: 5 };
+  let state = rateCuePractice(emptyCuePractice(), 'a', 'unclear', true, 0, () => 0, policy);
+  state = rateCuePractice(state, 'b', 'partial', true, 0, () => 0, policy);
+  state = enterCuePractice({ ...state, completed: 10 }, 0, 'current', 'next', false, false, policy);
+  assert.deepEqual(state.automaticBatch, ['a', 'b']);
+  state = finishAutomaticCuePractice(rateCuePractice(state, 'a', 'stable', true, 0, () => 0, policy), 'stable');
+  assert.equal(state.active, 'b'); assert.equal(state.automaticBatchIndex, 1);
+  state = finishAutomaticCuePractice(rateCuePractice(state, 'b', 'partial', true, 0, () => 0, policy), 'partial');
+  assert.equal(state.active, undefined); assert.equal(state.automaticReturnCueId, 'next');
+});
+
+test('an older passed retry may fill the second slot but a skipped one cannot', () => {
+  const policy = { trigger: 'adaptive' as const, questions: 5, minutes: 5 };
+  const base = { completed: 10, pending: [{ cueId: 'weak', after: 4, availableAt: 0, policy: 3 as const }, { cueId: 'other', after: 20, availableAt: 0, policy: 3 as const }], results: { passed: { status: 'stable' as const, attempts: 1, reviewedAt: 0 } } };
+  assert.deepEqual(enterCuePractice(base, 600_000, undefined, 'next', false, false, policy).automaticBatch, ['weak', 'passed']);
+  assert.deepEqual(enterCuePractice({ ...base, excludedCueIds: ['passed'] }, 600_000, undefined, 'next', false, false, policy).automaticBatch, ['weak', 'other']);
+  assert.deepEqual(enterCuePractice({ ...base, pending: base.pending.slice(0, 1), excludedCueIds: ['passed'] }, 600_000, undefined, 'next', false, false, policy).automaticBatch, ['weak']);
+});

@@ -27,7 +27,7 @@ export function CueStarSky({ stars, highlight }: { stars: CueStar[]; highlight?:
 
 const emptyCues: StudyCue[] = [];
 const emptyRecords: LearningRecord[] = [];
-function CueGamePanel({ reviews, cues = emptyCues, records = emptyRecords, animations: requestedAnimations = true, feedback, summary = false, initialAlbumOpen = false, onDismiss, account: savedAccount, onShopAction, sessionKey, sessionStartedAt, sessionCount, compact = false }: { account?: CueGameAccount; onShopAction?: (action: CueShopAction) => void; sessionKey?: string; sessionStartedAt?: string; sessionCount?: number; compact?: boolean; reviews: CueReview[]; cues?: StudyCue[]; records?: LearningRecord[]; animations?: boolean; feedback?: CueStarFeedback; summary?: boolean; initialAlbumOpen?: boolean; onDismiss?: () => void }) {
+function CueGamePanel({ reviews, cues = emptyCues, records = emptyRecords, animations: requestedAnimations = true, motionOverride, feedback, summary = false, initialAlbumOpen = false, onDismiss, account: savedAccount, onShopAction, sessionKey, sessionStartedAt, sessionCount, compact = false }: { account?: CueGameAccount; onShopAction?: (action: CueShopAction) => void; sessionKey?: string; sessionStartedAt?: string; sessionCount?: number; compact?: boolean; reviews: CueReview[]; cues?: StudyCue[]; records?: LearningRecord[]; animations?: boolean; motionOverride?: boolean; feedback?: CueStarFeedback; summary?: boolean; initialAlbumOpen?: boolean; onDismiss?: () => void }) {
   const layout = useWorkspaceLayout();
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => { queueMicrotask(() => setCollapsed(workspaceStorage.getItem('jackyun_settings_cue_game_collapsed') === 'true')); }, []);
@@ -38,9 +38,9 @@ function CueGamePanel({ reviews, cues = emptyCues, records = emptyRecords, anima
   };
   const reducedMotion = useCueReducedMotion();
   const { cueItemMotion, cueCelebrationMotion, cueAmbientMotion } = useCueStudyPreferences();
-  const animations = requestedAnimations && !reducedMotion && cueItemMotion;
-  const celebrationAnimations = animations && cueCelebrationMotion;
-  const ambientAnimations = requestedAnimations && !reducedMotion && cueAmbientMotion;
+  const animations = requestedAnimations && !reducedMotion && (motionOverride ?? cueItemMotion);
+  const celebrationAnimations = animations && (motionOverride ?? cueCelebrationMotion);
+  const ambientAnimations = requestedAnimations && !reducedMotion && (motionOverride ?? cueAmbientMotion);
   const account = useMemo(() => reconcileCueGameAccount(savedAccount, reviews), [savedAccount, reviews]);
   const balance = cueShopBalance(account);
   const [shopOpen,setShopOpen] = useState(false);
@@ -72,6 +72,7 @@ function CueGamePanel({ reviews, cues = emptyCues, records = emptyRecords, anima
   const todayStars = useMemo(() => stars.filter((star) => star.day === today), [stars, today]);
   const previous = useRef({ level: balance.level, effort: progress.todayEffortCount });
   const handled = useRef(feedback?.id);
+  const feedbackEffort = useRef(progress.todayEffortCount);
   const albumButton = useRef<HTMLButtonElement>(null);
   const closeAlbum = () => { setAlbumOpen(false); queueMicrotask(() => albumButton.current?.focus()); };
   const [accent, setAccent] = useState<{ id: number; variant?: number }>();
@@ -83,8 +84,10 @@ function CueGamePanel({ reviews, cues = emptyCues, records = emptyRecords, anima
     previous.current = { level: balance.level, effort: progress.todayEffortCount };
     if (!feedback || handled.current === feedback.id) return;
     handled.current = feedback.id;
-    const effort = progress.todayEffortCount;
-    const milestone = Math.floor(effort / 4) > Math.floor(before.effort / 4);
+    const previousEffort = Math.max(feedbackEffort.current, before.effort);
+    const effort = feedback.retrieval ? Math.max(progress.todayEffortCount, previousEffort + 1) : previousEffort;
+    feedbackEffort.current = effort;
+    const milestone = feedback.retrieval && Math.floor(effort / 4) > Math.floor(previousEffort / 4);
     const variant = milestone ? cueEffectVariant(account, effort) : undefined;
     const message = balance.level > before.level ? `升级至 Lv.${balance.level}` : '已保存';
     queueMicrotask(() => {

@@ -326,10 +326,10 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
   const [trainingEvidence, setTrainingEvidence] = useState<Record<string, CueTrainingEvidence>>(draft.trainingEvidence??{});
   const [memoOpen, setMemoOpen] = useState(false);
   const [sessionShopOpen, setSessionShopOpen] = useState(false);
-  const [motionEnabled, setAnimations] = useState(true);
+  const [motionEnabled, setAnimations] = useState<boolean | null>(null);
   const reducedMotion = useCueReducedMotion();
   const { cueItemMotion } = useCueStudyPreferences();
-  const animations = motionEnabled && !reducedMotion && cueItemMotion;
+  const animations = (motionEnabled ?? cueItemMotion) && !reducedMotion;
   const [ratingFeedback, setRatingFeedback] = useState<LearningStatus | null>(null);
   const [studyToolsOpen, setStudyToolsOpen] = useState(false);
   const [automaticPractice, setAutomaticPractice] = useState(true);
@@ -354,13 +354,13 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
   };
   const firstWeakCueIndex = groupCues.findIndex((cue) => assessments[cue.id] === 'partial' || assessments[cue.id] === 'unclear');
   const canEnterGroup = (target: number) => target >= 0 && target < groupCount;
-  const [practice, setPractice] = useState(() => {
+  const [practice, setPractice] = useState<CuePracticeState>(() => {
     const saved = normalizeCuePractice(draft.practice ?? emptyCuePractice(), draft.assessments, Date.now());
     const skipped = new Set(sourceCues.filter(cue => isCueSkippedToday(cue, studyDate)).map(cue => cue.id));
     const pending = saved.pending.filter(item => !skipped.has(item.cueId));
     return saved.active && skipped.has(saved.active)
-      ? { ...saved, pending, active: undefined, rating: undefined, mode: false }
-      : { ...saved, pending };
+      ? { ...saved, pending, excludedCueIds: [...skipped], active: undefined, rating: undefined, mode: false, automaticBatch: undefined, automaticBatchIndex: undefined }
+      : { ...saved, pending, excludedCueIds: [...skipped] };
   });
   const [practiceNow, setPracticeNow] = useState(() => Date.now());
   useEffect(() => { if (!practice.pending.length || memoOpen) return; const timer = setInterval(() => setPracticeNow(Date.now()), 5000); return () => clearInterval(timer); }, [practice.pending.length, memoOpen]);
@@ -381,7 +381,7 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
     setPractice(state => {
       const next = state.mode ? deferCuePracticeAfterManual(state, Date.now(), practicePolicy) : state;
       const pauseAutomaticRetryAt = state.active && !state.mode ? state.returnCueId ?? cues[returnIndex]?.id : undefined;
-      return { ...next, mode: false, active: undefined, rating: undefined, returnCueId: undefined, automaticReturnCueId: pauseAutomaticRetryAt };
+      return { ...next, mode: false, active: undefined, rating: undefined, returnCueId: undefined, automaticBatch: undefined, automaticBatchIndex: undefined, automaticReturnCueId: pauseAutomaticRetryAt };
     });
     setRatingFeedback(null); setRevealed(false); setSelectedChoice(undefined);
     queueMicrotask(() => studyRef.current?.focus());
@@ -450,7 +450,7 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
     if (!await siteConfirm(`首次标记后 10 天内暂停复习。到期答对后逐步延长间隔，最长 ${CUE_MAX_REVIEW_DAYS} 天。答错或内容更新后恢复正常复习。`, { title: '标记为已熟练掌握？', confirmLabel: '已熟练掌握', cancelLabel: '继续练习' })) return;
     onMastered(id);
     setAssessments(previous => ({ ...previous, [id]: 'stable' }));
-    setPractice(previous => ({ ...previous, pending: previous.pending.filter(item => item.cueId !== id), active: previous.active === id ? undefined : previous.active, mode: false, rating: undefined, returnCueId: undefined, automaticReturnCueId: undefined }));
+    setPractice(previous => ({ ...previous, pending: previous.pending.filter(item => item.cueId !== id), excludedCueIds: [...new Set([...(previous.excludedCueIds ?? []), id])], active: previous.active === id ? undefined : previous.active, mode: false, rating: undefined, returnCueId: undefined, automaticBatch: undefined, automaticBatchIndex: undefined, automaticReturnCueId: undefined }));
     setHiddenCueIds(previous => [...new Set([...previous, id])]);
     setIndex(Math.min(currentIndex, Math.max(0, cues.length - 2))); setRevealed(false); setSelectedChoice(undefined); setRatingFeedback(null); setGroupSummaryIndex(null);
   }, [current, currentIndex, cues.length, onMastered]);
@@ -462,7 +462,7 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
     const pending = practice.pending.find(item => item.cueId === id);
     setSkipNotices(notices => [...notices.filter(notice => notice.id !== id), { id, date, expires: Date.now() + 5000, pending }]);
     const returnIndex = practice.active ? cuePracticeReturnIndex(practice, cues.filter(cue => cue.id !== id).map(cue => cue.id), currentIndex) : currentIndex;
-    setPractice(previous => ({ ...previous, pending: previous.pending.filter(item => item.cueId !== id), active: undefined, mode: false, rating: undefined, returnCueId: undefined, automaticReturnCueId: undefined }));
+    setPractice(previous => ({ ...previous, pending: previous.pending.filter(item => item.cueId !== id), excludedCueIds: [...new Set([...(previous.excludedCueIds ?? []), id])], active: undefined, mode: false, rating: undefined, returnCueId: undefined, automaticBatch: undefined, automaticBatchIndex: undefined, automaticReturnCueId: undefined }));
     setIndex(Math.min(returnIndex, Math.max(0, cues.length - 2)));
     setRevealed(false); setSelectedChoice(undefined); setRatingFeedback(null); setGroupSummaryIndex(null);
     queueMicrotask(() => studyRef.current?.focus());
@@ -471,6 +471,7 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
     setSkipNotices(notices => notices.filter(item => item.id !== notice.id));
     if (notice.expires <= Date.now()) return;
     onSkipToday(notice.id, notice.date, false);
+    setPractice(previous => ({ ...previous, excludedCueIds: previous.excludedCueIds?.filter(id => id !== notice.id) }));
     if (notice.pending && !practice.pending.some(item => item.cueId === notice.id)) {
       const pending = notice.pending;
       setPractice(previous => ({ ...previous, pending: [...previous.pending, pending] }));
@@ -502,6 +503,7 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
   }, [allCues, current, currentIndex, cues.length, groupIndex, groupSummaryIndex, practice.active, practice.mode]);
   const move = useCallback((offset: number) => {
     if (!cues.length && !practice.active) return;
+    if (practice.active && !practice.mode && practice.automaticBatch?.length) return;
     setGroupSummaryIndex(null);
     setRatingFeedback(null);
     if (practice.active || practice.mode) { advance(practice.active ? currentIndex : Math.min(cues.length - 1, currentIndex + offset)); return; }
@@ -512,7 +514,7 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
     setRevealed(false);
     setSelectedChoice(undefined);
     queueMicrotask(() => studyRef.current?.focus());
-  }, [cues.length, advance, practice.active, practice.mode, currentIndex, groupStart, groupEnd, groupIndex, groupCount]);
+  }, [cues.length, advance, practice.active, practice.mode, practice.automaticBatch, currentIndex, groupStart, groupEnd, groupIndex, groupCount]);
   useEffect(() => {
     const shell = document.querySelector<HTMLElement>('[data-portal-shell]');
     const previousInert = shell?.inert ?? false;
@@ -584,7 +586,7 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
           <details data-cue-actions className="relative shrink-0">
             <summary aria-label="更多学习操作" title="更多学习操作" className="grid h-10 w-10 cursor-pointer list-none place-items-center rounded-full border border-[var(--card-border)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand)]"><span aria-hidden="true" className="material-icons-round text-lg">more_horiz</span></summary>
             <div data-feature="study-actions" className="absolute right-0 top-full z-40 mt-1 flex flex-wrap justify-end gap-2 rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-2 text-[var(--foreground)] shadow-xl">
-              <button type="button" aria-label={animations ? '关闭学习动效' : '开启学习动效'} title={animations ? '关闭学习动效' : '开启学习动效'} className="grid h-10 w-10 place-items-center rounded-full border border-[var(--card-border)] bg-[var(--background)] hover:bg-[var(--card)] disabled:opacity-40" aria-pressed={animations} disabled={reducedMotion} onClick={() => setAnimations((value) => !value)}><span aria-hidden="true" className="material-icons-round">{animations ? 'auto_awesome' : 'motion_photos_off'}</span></button>
+              <button type="button" aria-label={animations ? '关闭学习动效' : '开启学习动效'} title={reducedMotion ? '系统减少动态效果已开启' : animations ? '关闭学习动效' : '开启学习动效'} className="grid h-10 w-10 place-items-center rounded-full border border-[var(--card-border)] bg-[var(--background)] hover:bg-[var(--card)] disabled:opacity-40" aria-pressed={animations} disabled={reducedMotion} onClick={() => setAnimations(!animations)}><span aria-hidden="true" className="material-icons-round">{animations ? 'auto_awesome' : 'motion_photos_off'}</span></button>
               {shuffled && <button type="button" aria-label="重新打散" title="重新打散" className="grid h-10 w-10 place-items-center rounded-full border border-[var(--card-border)] bg-[var(--background)] hover:bg-[var(--card)]" onClick={() => reorderStudy(true)}><span aria-hidden="true" className="material-icons-round">shuffle</span></button>}
               {current && <button type="button" onClick={skipForToday} aria-label="今天跳过这条 CUE" title="今天跳过 · K" className="grid h-10 w-10 place-items-center rounded-full border border-[var(--card-border)]"><span aria-hidden="true" className="material-icons-round">skip_next</span></button>}
               {current && <button type="button" aria-label="标记为已熟练掌握" title="已熟练掌握" onClick={() => void markMastered()} className="grid h-10 w-10 place-items-center rounded-full border border-emerald-300 bg-[var(--background)] text-emerald-700 hover:bg-[var(--card)] dark:text-emerald-200"><span aria-hidden="true" className="material-icons-round">verified</span></button>}
@@ -617,8 +619,8 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
       </div>}
       {saving && <p role="status" className="px-4 py-2 text-center text-sm">正在保存学习记录，请稍候…</p>}
       {saveError && <p role="alert" className="px-4 py-2 text-center text-sm text-red-500">{saveError}</p>}
-      {sessionShopOpen && gameAccount && onShopAction && <StandaloneCueShop account={gameAccount} onAction={onShopAction} animations={motionEnabled && !reducedMotion} onClose={() => setSessionShopOpen(false)} />}
-      {cueGameEnabled && <CueGamePanel compact account={gameAccount} onShopAction={onShopAction} sessionKey={draft.id} sessionStartedAt={draft.startedAt} sessionCount={Math.max(practice.completed, assessedCount)} reviews={reviews} cues={starCues} records={starRecords} feedback={starFeedback} animations={animations} />}
+      {sessionShopOpen && gameAccount && onShopAction && <StandaloneCueShop account={gameAccount} onAction={onShopAction} animations={motionEnabled !== false && !reducedMotion} onClose={() => setSessionShopOpen(false)} />}
+      {cueGameEnabled && <CueGamePanel compact account={gameAccount} onShopAction={onShopAction} sessionKey={draft.id} sessionStartedAt={draft.startedAt} sessionCount={Math.max(practice.completed, assessedCount)} reviews={reviews} cues={starCues} records={starRecords} feedback={starFeedback} animations={motionEnabled !== false && !reducedMotion} motionOverride={motionEnabled ?? undefined} />}
       {ratingFeedback && <div key={`${current?.id}:${ratingFeedback}`} data-cue-rating-feedback role="status" className={styles.ratingFeedback} data-rating={ratingFeedback}>{statusMark(ratingFeedback)} {practice.active && ratingFeedback === 'stable' ? '重练已通过，原评价保留' : ratingFeedback === 'stable' ? '这条已掌握' : ratingFeedback === 'partial' ? '找到需要巩固的部分了' : '记下了，继续修复这条'} · 已保存</div>}
       {roundComplete && <div data-cue-round-complete className={styles.roundComplete} role="status"><span aria-hidden="true">✦</span> 本轮全部评价完成，记得保存学习记录 <span aria-hidden="true">✦</span></div>}
       {(practiceIds.length > 0 || practice.mode || practice.active) && <section data-cue-practice-directory className="relative z-10 mx-auto max-w-5xl px-3 py-2 text-xs text-[var(--muted-foreground)]" aria-label="本轮重练目录">
@@ -644,8 +646,8 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
         {practiceMode && <div data-cue-practice-mode={practiceMode} role="status" aria-live="polite" className={`mb-4 flex items-start gap-3 rounded-2xl border-l-4 p-4 shadow-sm ${practiceMode === 'automatic' ? 'border-amber-500 bg-amber-50 text-amber-950 dark:bg-amber-950/50 dark:text-amber-100' : 'border-violet-500 bg-violet-50 text-violet-950 dark:bg-violet-950/50 dark:text-violet-100'}`}>
           <span aria-hidden="true" className="material-icons-round mt-0.5 text-xl">{practiceMode === 'automatic' ? 'schedule' : 'playlist_play'}</span>
           <div className="min-w-0">
-            <p className="font-bold">{practiceMode === 'automatic' ? '自动到期重练' : '手动重练'}</p>
-            <p className="mt-1 text-sm leading-5">{practiceMode === 'automatic' ? '系统按间隔插入了这道题；判定后会回到刚才正在学习的题。' : '你主动进入了重练队列，不受间隔限制；完成后可随时点“返回本轮”。'}</p>
+            <p className="font-bold">{practiceMode === 'automatic' ? `自动到期重练${practice.automaticBatch ? ` · 第 ${(practice.automaticBatchIndex ?? 0) + 1} / ${practice.automaticBatch.length} 题` : ''}` : '手动重练'}</p>
+            <p className="mt-1 text-sm leading-5">{practiceMode === 'automatic' ? '逐题评价后返回刚才正在学习的题；也可随时返回本轮。' : '你主动进入了重练队列，不受间隔限制；完成后可随时点“返回本轮”。'}</p>
           </div>
         </div>}
         {groupSummaryIndex === groupIndex && !practice.active && !practice.mode ? <section data-cue-group-summary role="status" aria-labelledby="cue-group-summary-title" className="m-auto flex min-h-[58dvh] w-full max-w-6xl flex-col justify-center rounded-[28px] border border-[var(--card-border)] bg-[var(--card)] p-6 shadow-xl sm:p-10">

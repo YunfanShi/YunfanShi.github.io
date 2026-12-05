@@ -6,18 +6,18 @@ export function cuePracticeIsDue(state: CuePracticeState, item: CuePracticeItem,
   return policy ? policy.trigger === 'time' ? now >= item.availableAt : state.completed >= item.after : state.completed >= item.after || now >= item.availableAt;
 }
 export function rescheduleCuePractice(state: CuePracticeState, now: number, policy: CuePracticePolicy): CuePracticeState {
-  return { ...state, pending: state.pending.map(item => ({ ...item, after: state.completed + (policy.trigger === 'adaptive' ? cuePracticeAdaptiveQuestions(state.pending.length, state.results?.[item.cueId]?.status ?? 'partial') : policy.questions), availableAt: now + policy.minutes * 60_000, policy: policy.trigger === 'adaptive' ? 3 : 2 })) };
+  return { ...state, pending: state.pending.map(item => ({ ...item, after: state.completed + (policy.trigger === 'adaptive' ? cuePracticeAdaptiveQuestions(state.pending.length, state.results?.[item.cueId]?.status ?? 'partial', Math.random, state.results?.[item.cueId]?.status === 'stable' ? 0 : state.results?.[item.cueId]?.consecutiveFailures ?? state.results?.[item.cueId]?.attempts ?? 0) : policy.questions), availableAt: now + policy.minutes * 60_000, policy: policy.trigger === 'adaptive' ? 3 : 2 })) };
 }
-export type CuePracticeItem = { cueId: string; after: number; availableAt: number; policy?: 2 | 3 };
-export type CuePracticeResult = { status: LearningStatus; attempts: number; reviewedAt: number; passes?: number };
-export type CuePracticeState = { completed: number; pending: CuePracticeItem[]; active?: string; rating?: LearningStatus; returnCueId?: string; automaticReturnCueId?: string; respectIntervalsAfterManual?: boolean; mode?: boolean; lastCueId?: string; results?: Record<string, CuePracticeResult> };
+export type CuePracticeItem = { cueId: string; after: number; availableAt: number; policy?: 2 | 3; status?: LearningStatus };
+export type CuePracticeResult = { status: LearningStatus; attempts: number; reviewedAt: number; passes?: number; consecutiveFailures?: number };
+export type CuePracticeState = { completed: number; pending: CuePracticeItem[]; active?: string; rating?: LearningStatus; returnCueId?: string; automaticReturnCueId?: string; automaticBatch?: string[]; automaticBatchIndex?: number; excludedCueIds?: string[]; lastAutomaticCompleted?: number; respectIntervalsAfterManual?: boolean; mode?: boolean; lastCueId?: string; results?: Record<string, CuePracticeResult> };
 export const emptyCuePractice = (): CuePracticeState => ({ completed: 0, pending: [] });
 const integer = (min: number, max: number, random: () => number) => min + Math.floor(Math.min(.999999999, Math.max(0, random())) * (max - min + 1));
-/** Scale the next gap with the unfinished retry queue, add only one question of jitter, and cap at ten. */
-export function cuePracticeAdaptiveQuestions(pendingCount: number, status: LearningStatus, random = Math.random) {
+/** Give repeated failed retries more room, with a small, bounded amount of jitter. */
+export function cuePracticeAdaptiveQuestions(pendingCount: number, status: LearningStatus, random = Math.random, failedRetries = 0) {
   const base = Math.min(9, 4 + Math.ceil(Math.log2(Math.max(1, pendingCount))));
   const urgency = status === 'unclear' ? -1 : 0;
-  return Math.min(10, Math.max(3, base + urgency + integer(-1, 1, random)));
+  return Math.min(14, Math.max(3, base + urgency + integer(-1, 1, random) + Math.min(4, Math.max(0, failedRetries - 1) * 2)));
 }
 const schedule = (cueId: string, status: LearningStatus, completed: number, now: number, random: () => number): CuePracticeItem => ({
   cueId, after: completed + (status === 'unclear' ? integer(4, 6, random) : integer(6, 10, random)),
@@ -33,14 +33,16 @@ export function rateCuePractice(state: CuePracticeState, cueId: string, status: 
   const completed = state.completed + Number(fresh);
   const previous = state.pending.find(item => item.cueId === cueId);
   const pending = state.pending.filter(item => item.cueId !== cueId);
+  const result = state.results?.[cueId];
+  const previousFailures = result?.consecutiveFailures ?? (result && result.status !== 'stable' ? result.attempts : 0);
+  const failures = status === 'stable' ? 0 : previousFailures + Number(state.active === cueId && fresh);
   if (status !== 'stable') pending.push(!fresh && previous ? previous : policy?.trigger === 'adaptive'
-    ? { cueId, after: completed + cuePracticeAdaptiveQuestions(pending.length + 1, status, random), availableAt: now + policy.minutes * 60_000, policy: 3 }
+    ? { cueId, status, after: completed + cuePracticeAdaptiveQuestions(pending.length + 1, status, random, failures), availableAt: now + policy.minutes * 60_000, policy: 3 }
     : policy ? { cueId, after: completed + policy.questions, availableAt: now + policy.minutes * 60_000, policy: 2 }
       : schedule(cueId, status, completed, now, random));
   else if (previous && state.active !== cueId) pending.push(previous);
-  const result = state.results?.[cueId];
   const passedNow = status === 'stable' && (fresh || result?.status !== 'stable');
-  return { ...state, completed, pending, ...(state.active === cueId ? { rating: status, results: { ...state.results, [cueId]: { status, attempts: (result?.attempts ?? 0) + Number(fresh), reviewedAt: now, passes: (result?.passes ?? Number(result?.status === 'stable')) + Number(passedNow) } } } : {}) };
+  return { ...state, completed, pending, ...(state.active === cueId ? { rating: status, results: { ...state.results, [cueId]: { status, attempts: (result?.attempts ?? 0) + Number(fresh), reviewedAt: now, passes: (result?.passes ?? Number(result?.status === 'stable')) + Number(passedNow), consecutiveFailures: failures } } } : {}) };
 }
 /** Failed retries always come first; passed Cues return in ascending pass count. */
 export function prioritizeCuePracticeIds(state: CuePracticeState) {
@@ -66,14 +68,22 @@ export function dueCuePractice(state: CuePracticeState, now: number, exclude?: s
   if (roundComplete && state.respectIntervalsAfterManual) return state.pending.find(item => item.cueId !== exclude && cuePracticeIsDue(state, item, now, policy) && (state.pending.length <= 1 || item.cueId !== state.lastCueId));
   // Once all primary Cues are rated, rotate the remaining weak items without a dead-end wait.
   if (roundComplete) return state.pending.find(item => item.cueId !== exclude) ?? state.pending[0];
-  return state.pending.find(item => item.cueId !== exclude && (state.pending.length <= 1 || item.cueId !== state.lastCueId) && cuePracticeIsDue(state, item, now, policy));
+  if (policy?.trigger === 'adaptive' && !state.mode && state.lastAutomaticCompleted !== undefined && state.completed - state.lastAutomaticCompleted < 2) return undefined;
+  const eligible = state.pending.filter(item => item.cueId !== exclude && (state.pending.length <= 1 || item.cueId !== state.lastCueId) && cuePracticeIsDue(state, item, now, policy));
+  if (policy?.trigger !== 'adaptive') return eligible[0];
+  const rank = (item: CuePracticeItem) => (state.results?.[item.cueId]?.status ?? item.status) === 'unclear' ? 0 : 1;
+  return eligible.toSorted((a, b) => rank(a) - rank(b) || a.after - b.after || (state.results?.[a.cueId]?.attempts ?? 0) - (state.results?.[b.cueId]?.attempts ?? 0) || a.availableAt - b.availableAt)[0];
 }
 export function enterCuePractice(state: CuePracticeState, now: number, exclude?: string, returnCueId?: string, mode = state.mode ?? false, roundComplete = false, policy?: CuePracticePolicy, includePassed = false, ignoreInterval = false): CuePracticeState {
   const item = mode && ignoreInterval && !roundComplete
     ? state.pending.find(candidate => candidate.cueId !== exclude && (state.pending.length <= 1 || candidate.cueId !== state.lastCueId))
       ?? state.pending.find(candidate => candidate.cueId !== exclude)
     : dueCuePractice(state, now, exclude, roundComplete, policy, includePassed);
-  return { ...state, pending: item ? [...state.pending.filter(candidate => candidate.cueId !== item.cueId), item] : state.pending, mode, active: item?.cueId, lastCueId: item?.cueId ?? state.lastCueId, rating: undefined, returnCueId: item || mode ? state.returnCueId ?? returnCueId : undefined };
+  const olderPassed = Object.entries(state.results ?? {}).filter(([id, result]) => id !== item?.cueId && id !== exclude && !state.excludedCueIds?.includes(id) && result.status === 'stable' && now - result.reviewedAt >= 10 * 60_000).sort((a, b) => a[1].reviewedAt - b[1].reviewedAt)[0]?.[0];
+  const otherWeak = state.pending.filter(candidate => candidate.cueId !== item?.cueId && candidate.cueId !== exclude).sort((a, b) => Number((state.results?.[a.cueId]?.status ?? a.status) !== 'unclear') - Number((state.results?.[b.cueId]?.status ?? b.status) !== 'unclear') || a.after - b.after)[0]?.cueId;
+  const second = olderPassed ?? otherWeak;
+  const automaticBatch = !mode && policy?.trigger === 'adaptive' && item ? [item.cueId, ...(second ? [second] : [])] : undefined;
+  return { ...state, pending: item ? [...state.pending.filter(candidate => candidate.cueId !== item.cueId), item] : state.pending, mode, active: item?.cueId, lastCueId: item?.cueId ?? state.lastCueId, rating: undefined, returnCueId: item || mode ? state.returnCueId ?? returnCueId : undefined, automaticBatch, automaticBatchIndex: automaticBatch ? 0 : undefined };
 }
 /** Resolve by identity after shuffling/filtering, including an exhausted main queue. */
 export function cuePracticeReturnIndex(state: CuePracticeState, cueIds: string[], fallback = 0): number {
@@ -100,7 +110,7 @@ export function cuePracticeLabel(state: CuePracticeState, cueId: string, now: nu
 export function deferCuePracticeAfterManual(state: CuePracticeState, now: number, policy: CuePracticePolicy, random = Math.random): CuePracticeState {
   const pending = state.pending.map(item => ({
     ...item,
-    after: state.completed + (policy.trigger === 'adaptive' ? cuePracticeAdaptiveQuestions(state.pending.length, state.results?.[item.cueId]?.status ?? 'partial', random) : policy.questions),
+    after: state.completed + (policy.trigger === 'adaptive' ? cuePracticeAdaptiveQuestions(state.pending.length, state.results?.[item.cueId]?.status ?? 'partial', random, state.results?.[item.cueId]?.status === 'stable' ? 0 : state.results?.[item.cueId]?.consecutiveFailures ?? state.results?.[item.cueId]?.attempts ?? 0) : policy.questions),
     availableAt: now + policy.minutes * 60_000,
     policy: policy.trigger === 'adaptive' ? 3 as const : 2 as const,
   }));
@@ -115,7 +125,11 @@ export function latestCuePracticeAttempt(reviews: CueReview[], cueId: string) {
 /** An inserted automatic retry returns to its saved normal Cue after any rating. */
 export function finishAutomaticCuePractice(state: CuePracticeState, status: LearningStatus): CuePracticeState {
   const hasRating = status === 'stable' || status === 'partial' || status === 'unclear';
+  if (state.active && !state.mode && hasRating && state.automaticBatch && (state.automaticBatchIndex ?? 0) + 1 < state.automaticBatch.length) {
+    const index = (state.automaticBatchIndex ?? 0) + 1;
+    return { ...state, active: state.automaticBatch[index], lastCueId: state.automaticBatch[index], automaticBatchIndex: index, rating: undefined };
+  }
   return state.active && !state.mode && hasRating
-    ? { ...state, active: undefined, rating: undefined, automaticReturnCueId: state.returnCueId, returnCueId: undefined }
+    ? { ...state, active: undefined, rating: undefined, automaticReturnCueId: state.returnCueId, returnCueId: undefined, automaticBatch: undefined, automaticBatchIndex: undefined, lastAutomaticCompleted: state.completed }
     : state;
 }
