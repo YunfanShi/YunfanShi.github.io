@@ -15,6 +15,7 @@ export interface UpdateEntry {
 export const UPDATE_CATEGORIES: UpdateCategory[] = ['学习体验', '阅读与内容', '平台体验', '稳定性'];
 
 const UPDATE_HISTORY_ENTRIES: UpdateEntry[] = [
+  { version: '3.86.1', date: '2026-12-04', dateLabel: '2026 年 12 月 4 日', title: '练习结果与 AI 反馈', summary: '按批次导出作答并导入 AI 分析，保留原始评价。', categories: ['学习体验', '稳定性'], accent: 'blue', featured: true, highlights: ['选择题导入时需要正确答案；主观题可先作答再交给 AI 分析。', '按学习批次导出题目、答案和作答；导入分析前预览并核对作答版本。'] },
   { version: '3.86.0', date: '2026-12-04', dateLabel: '2026 年 12 月 4 日', title: '题库与 CUE 连接', summary: '独立练习题库支持知识关联、JSON 出题与 CUE 题目迁移。', categories: ['学习体验', '稳定性'], accent: 'blue', featured: true, highlights: ['题目可按知识点生成，也可导入后再关联；作答记录与 CUE 评价分开保存。', '支持多种能力分类，AI 可用 JSON 创建、更新和预览迁移题目。', '优化答题输入、特效入口和已缓存页面的弱网访问。'] },
   { version: '3.85.0', date: '2026-11-21', dateLabel: '2026 年 11 月 21 日', title: 'CUE 按优先级复习', summary: '优先复习重点和近期薄弱卡片。已有多次跨天稳定回忆的旧卡按证据重新排期。', categories: ['学习体验', '平台体验'], accent: 'mint', featured: true, highlights: ['每张卡显示复习优先级及原因，可手动标为重点。稳定卡间隔最长 180 天。', '按 K 跳过当前卡片一天，左上角五秒内可撤销。', '卡片导入支持逐张或批量更新，导出支持按科目和选卡，学习背景改为轻量渐变。'] },
   { version: '3.84.1', date: '2026-11-20', dateLabel: '2026 年 11 月 20 日', title: '常用页面优先打开缓存', summary: '首页和日程等常用页面优先显示近期缓存。断网或服务器故障时，可从离线页面打开已保存的工作区。', categories: ['平台体验', '稳定性'], accent: 'blue', featured: true, highlights: ['离线列表可直接打开已保存的页面，日程等页面会保留原有链接参数。', '首页、日程和学习任务在后台准备缓存，减少与首屏加载竞争的请求。', '公告正文按需加载，图标使用体积更小的字体文件。'] },

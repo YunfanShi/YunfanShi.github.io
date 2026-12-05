@@ -2319,7 +2319,7 @@ export default function ScheduleControl() {
           </div>
         </details>
       </>}
-      {view === 'questions' && !questionBankError && <QuestionBankManager bank={questionBank} catalog={state.learningCatalog} cues={state.cues} onChange={changeQuestionBank} onCatalog={() => setCatalogDialog(true)} onPractice={(cue, ids) => void startUnifiedStudy('question', cue.subjectId, cue.unit, ids.map(id => ({ kind: 'question', id })))} />}
+      {view === 'questions' && !questionBankError && <QuestionBankManager bank={questionBank} catalog={state.learningCatalog} cues={state.cues} onChange={changeQuestionBank} onCatalog={() => setCatalogDialog(true)} onPractice={(cue, ids) => void startUnifiedStudy('question', cue.subjectId, cue.unit, ids.map(id => ({ kind: 'question', id })))} onFeedback={commitQuestionBank} />}
       {questionBankError && <p role="alert" className="mt-4 rounded-xl border border-rose-300 p-4 text-sm text-rose-600">{questionBankError}。请通过备份中心检查或恢复题库数据。</p>}
 
 

@@ -56,7 +56,9 @@ export interface QuestionResponse {
   score?: number;
   issue: string;
 }
+export interface QuestionAiFeedback { verdict: 'correct' | 'partial' | 'incorrect' | 'uncertain'; explanation: string; nextStep: string; importedAt: string }
 export interface QuestionAttempt extends QuestionResponse {
+  aiFeedback?: QuestionAiFeedback;
   id: string;
   sessionId: string;
   questionId: string;
@@ -154,14 +156,18 @@ export function parseQuestionImport(input: unknown, bank: QuestionBankState, cue
         const cue = cues.find(item => item.id === operation.cueId);
         if (!cue) throw new Error('迁移需要现有的 cueId。');
         if (migrated.has(cue.id)) throw new Error('该 CUE 已迁移或在本次导入中重复。');
+        const question = validateQuestion(copyCueToQuestion(cue));
+        if (question.type !== 'written' && !question.correctChoices.length) throw new Error('该 CUE 缺少正确选项，请先补充答案再导入。');
         migrated.add(cue.id);
-        return { action: 'create', question: validateQuestion(copyCueToQuestion(cue)) };
+        return { action: 'create', question };
       }
       if (operation.action === 'create') {
         if (operation.question === undefined) throw new Error(typeof operation.prompt === 'string' && ('display' in operation || 'subtitle' in operation)
           ? '题库 create 缺少 question 对象。这份操作把 prompt 等字段直接写在顶层，属于知识 CUE 格式；请到 CUE 管理导入，或按题库模板让 AI 重新生成完整练习题。'
           : '题库 create 缺少 question 对象；请把题型、题干、答案等字段放在 question 内。');
-        return { action: 'create', question: validateQuestion(operation.question) };
+        const question = validateQuestion(operation.question);
+        if (question.type !== 'written' && !question.correctChoices.length) throw new Error('导入选择题或判断题时必须提供正确答案 correctChoices；主观题可不提供标准答案。');
+        return { action: 'create', question };
       }
       if (operation.action !== 'update' || typeof operation.id !== 'string') throw new Error('操作必须为 create 或带有效 id 的 update。');
       const question = bank.questions.find((item) => item.id === operation.id);
@@ -170,7 +176,8 @@ export function parseQuestionImport(input: unknown, bank: QuestionBankState, cue
       const changes = object(operation.changes);
       const allowed = new Set(['subjectId', 'subjectName', 'unit', 'subsection', 'type', 'skill', 'prompt', 'choices', 'correctChoices', 'answer', 'explanation', 'markingPoints', 'source', 'sourceKind', 'number', 'maxScore', 'linkedCueIds', 'sourceCueId', 'images', 'imageRequests']);
       if (Object.keys(changes).some((key) => !allowed.has(key))) throw new Error('changes 包含不支持的字段。');
-      validateQuestion({ ...question, ...changes });
+      const validated = validateQuestion({ ...question, ...changes });
+      if (validated.type !== 'written' && !validated.correctChoices.length && ['type', 'choices', 'correctChoices'].some(key => Object.hasOwn(changes, key))) throw new Error('修改客观题答案或选项时必须提供正确答案 correctChoices。');
       return { action: 'update', id: question.id, changes: changes as Partial<QuestionContent> };
     } catch (error) { throw new Error(`第 ${index + 1} 项：${error instanceof Error ? error.message : '格式错误。'}`); }
   });
@@ -231,7 +238,8 @@ export function recordQuestionAttempt(bank: QuestionBankState, questionId: strin
   // weak answers get short repair intervals. New variants can then test the same skill.
   const intervalDays = status === 'unclear' ? 1 : status === 'partial' ? 3 : 0;
   const review: QuestionReviewState = { questionVersion: snapshot.version, status, intervalDays, easeFactor: 2.5, streak: status === 'stable' ? (latest?.review.streak ?? 0) + 1 : 0, nextReviewDate: addCalendarDays(dateKey(new Date(reviewedAt)), intervalDays), lastReviewedAt: reviewedAt, scheduleReason: status === 'stable' ? '已巩固；不自动重复原题' : `薄弱题 ${intervalDays} 天后再练` };
-  const attempt: QuestionAttempt = { ...response, selectedChoices: [...response.selectedChoices], id: attemptId, sessionId, questionId, questionVersion: snapshot.version, snapshot, correct: checkQuestionAnswer(snapshot, response), status, reviewedAt, review };
+  const sameResponse = existing && existing.text === response.text && existing.paper === response.paper && existing.score === response.score && existing.issue === response.issue && JSON.stringify(existing.selectedChoices) === JSON.stringify(response.selectedChoices);
+  const attempt: QuestionAttempt = { ...(sameResponse && existing.aiFeedback ? { aiFeedback: existing.aiFeedback } : {}), ...response, selectedChoices: [...response.selectedChoices], id: attemptId, sessionId, questionId, questionVersion: snapshot.version, snapshot, correct: checkQuestionAnswer(snapshot, response), status, reviewedAt, review };
   const attempts = [...bank.attempts.filter((item) => item.id !== attemptId), attempt];
   const newest = attempts.filter((item) => item.questionId === questionId).toSorted((a, b) => b.reviewedAt.localeCompare(a.reviewedAt))[0];
   return { ...bank, attempts, reviews: { ...bank.reviews, [questionId]: newest.review } };
