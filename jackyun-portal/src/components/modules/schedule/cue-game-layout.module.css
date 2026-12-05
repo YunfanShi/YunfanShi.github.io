@@ -78,8 +78,8 @@
 @media (min-width: 1024px) and (pointer: fine) {
   .session[data-cue-universe='true'] { --cue-dock-gutter: 212px; }
   .session[data-cue-universe='true'] [data-cue-study-content] {
-    width: min(1440px, calc(100% - var(--cue-dock-gutter))) !important;
-    margin-inline: max(0px, calc((100% - var(--cue-dock-gutter) - 1440px) / 2)) auto;
+    width: min(1440px, calc(100% - 2 * var(--cue-dock-gutter))) !important;
+    margin-inline: auto;
   }
 }
 
