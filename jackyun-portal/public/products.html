@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#050506">
-  <meta name="description" content="探索 JackYun PWA、Companion 与 Watch。把学习空间带到桌面、浏览器与手腕。">
+  <meta name="description" content="探索 JackYun 全平台产品矩阵：macOS 桌面端、Android 客户端、Web / PWA、Companion 与 Watch。把学习空间带到每一台设备。">
   <title>JackYun Products</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/Webicon.png">
@@ -119,22 +119,77 @@
   <div class="ambient" aria-hidden="true"></div>
   <nav class="nav" aria-label="Products 导航">
     <a class="brand" href="#top"><img src="/jackyun-logo.png" alt=""><span>JackYun Products</span></a>
-    <div class="nav-links"><a href="#pwa">PWA</a><a href="#companion">Companion</a><a href="#watch">Watch</a><a href="#together">协同</a></div>
-    <a class="nav-home" href="/settings"><span>返回设置</span><b aria-hidden="true">↗</b></a>
+    <div class="nav-links"><a href="#macos">macOS</a><a href="#android">Android</a><a href="#pwa">Web / PWA</a><a href="#companion">Companion</a><a href="#watch">Watch</a><a href="#together">协同</a></div>
+    <a class="nav-home" href="/dashboard"><span>进入网页版</span><b aria-hidden="true">↗</b></a>
   </nav>
 
   <main id="top">
     <section class="hero">
       <div class="hero-inner">
-        <span class="eyebrow">JackYun Product Family</span>
+        <span class="eyebrow">JackYun Product Family · v0.4.5</span>
         <h1><span>让专注，拥有自己的形态。</span></h1>
-        <p class="hero-copy">学习空间住进设备，浏览器记录专注，手表带来课表与提醒。学习、专注与灵感，从此不再局限于某一个标签页。</p>
-        <div class="hero-products" aria-label="JackYun PWA 与 Companion">
-          <a class="hero-tile" href="#pwa"><img class="app-mark" src="/jackyun-logo.png" alt="JackYun PWA"><span class="tile-label">JackYun PWA</span></a>
-          <a class="hero-tile" href="#companion"><img class="companion-mark" src="/jackyun-logo.png" alt="JackYun Companion"><span class="tile-label">JackYun Companion</span></a>
+        <p class="hero-copy">macOS 原生桌面端、Android 移动端、Web / PWA 网页版、浏览器 Companion 与 Watch 手表端。无论是否安装客户端，学习空间始终在你手边。</p>
+        <div class="hero-products" aria-label="JackYun 多端产品">
+          <a class="hero-tile" href="#macos"><img class="app-mark" src="/jackyun-logo.png" alt="JackYun macOS Desktop"><span class="tile-label">macOS 桌面端 · v0.4.5</span></a>
+          <a class="hero-tile" href="#android"><img class="companion-mark" src="/jackyun-logo.png" alt="JackYun Android"><span class="tile-label">Android 客户端 · v0.4.5</span></a>
         </div>
-        <div class="actions" style="justify-content:center;margin-top:24px"><a class="button secondary" href="#watch">探索 JackYun Watch ↓</a></div>
+        <div class="actions" style="justify-content:center;margin-top:24px">
+          <a class="button blue" href="#macos">下载 macOS 版 ↓</a>
+          <a class="button amber" href="#android">下载 Android APK ↓</a>
+          <a class="button secondary" href="#pwa">Web / PWA</a>
+          <a class="button secondary" href="/plugins">GitHub 插件市场 ↗</a>
+        </div>
         <span class="scroll-cue"><i></i> Explore the family</span>
+      </div>
+    </section>
+
+    <section class="chapter" id="macos">
+      <div class="chapter-inner">
+        <header class="chapter-head reveal"><span class="kicker">JackYun Desktop · macOS (Apple Silicon)</span><h2>本地优先的旗舰工作台。<br>为 Mac 深度打磨。</h2><p class="chapter-lead">Tauri 2 原生外壳 + 内置便携 Node 引擎，所有学习记录、笔记、任务与本地 AI 对话均保存在你的 Mac 本地 SQLite 与 Markdown 目录中，断网也能满血运行。</p></header>
+        <div class="stage companion-stage reveal">
+          <div class="product-copy">
+            <span class="product-number">PRODUCT 01 / MACOS DESKTOP · v0.4.5</span>
+            <h3>原生速度，完整能力，零厂商锁定。</h3>
+            <p>内置 CUE FSRS 智能间隔重复记忆、滴答清单级自然语言任务与 macOS 原生到点通知、OLED 纯黑夜间模式、Ollama / LM Studio 本地大模型零配置发现（含 RAG 知识库 / AI 记忆 / MCP 工具 / Whisper STT &amp; Edge TTS）、系统级防分心护航与灵动岛、本地无损音乐与双源歌词、Google Drive 双向同步与 Time Machine 每日快照，并支持独立 <code>plugins/</code> 官方插件生态与 GitHub 插件市场一键更新。</p>
+            <div class="actions">
+              <a class="button blue" id="macos-dmg-download" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">下载 macOS DMG (v0.4.5) <b aria-hidden="true">↓</b></a>
+              <a class="button secondary" id="web-tarball-download" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">Web 自托管包 (tar.gz) <b aria-hidden="true">↓</b></a>
+              <a class="button secondary" id="github-releases-link" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">GitHub Releases <b aria-hidden="true">↗</b></a>
+              <a class="button secondary" href="/plugins">浏览 GitHub 插件市场 <b aria-hidden="true">↗</b></a>
+            </div>
+            <p class="microcopy">支持 Apple Silicon (M1 / M2 / M3 / M4) · macOS 13+ · 安装镜像内置「首次无法打开修复.command」与客户端内一键原子自更新（启动异常自动回退）。同时提供跨平台 Web 自托管包 <code>jackyun-web-0.4.5.tar.gz</code> 与 Docker 部署。</p>
+          </div>
+          <div class="feature-row">
+            <article class="feature"><span class="feature-index">01</span><h4>CUE FSRS &amp; 任务</h4><p>零卡顿图文公式答题卡、整卷考试计时器、自然语言任务录入与 macOS 系统通知提醒。</p></article>
+            <article class="feature"><span class="feature-index">02</span><h4>本地 AI + RAG + MCP</h4><p>自动发现 Ollama / LM Studio，内置长期记忆、自定义角色、PDF/Office 解析与 MCP 工具。</p></article>
+            <article class="feature"><span class="feature-index">03</span><h4>防分心与灵动岛</h4><p>系统级专注护航、可穿透幽灵模式悬浮窗、Class Island 课表岛与桌面音乐双源歌词。</p></article>
+            <article class="feature"><span class="feature-index">04</span><h4>GitHub 插件直连更新</h4><p>内置 12 款官方插件，应用内直连 GitHub 仓库检查版本、校验 SHA-256 并一键批量更新。</p></article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="android">
+      <div class="chapter-inner">
+        <header class="chapter-head reveal"><span class="kicker" style="color:var(--green)">JackYun Android · Mobile App</span><h2>离线随身学习，<br>联网直连完整工作台。</h2><p class="chapter-lead">专为 Android 手机与平板打造的双模式客户端：无网时内置 Obsidian 暗色毛玻璃离线工作台，联网后一键直连你的 JackYun Web 或局域网服务。</p></header>
+        <div class="stage companion-stage reveal">
+          <div class="product-copy">
+            <span class="product-number">PRODUCT 02 / ANDROID APK · v0.4.5</span>
+            <h3>口袋里的 JackYun，双模式无缝切换。</h3>
+            <p>离线模式开箱即用，完整包含 CUE 间隔重复记忆卡（4 档评分自动排期）、任务清单、Markdown 笔记库、番茄专注计时 + Web Audio 白噪/粉噪环境音与原生通知、OpenAI 兼容 / 局域网 Ollama AI 助手、GitHub 插件市场（直连 <code>YunfanShi/JackYun</code> 下载、更新并沙盒运行跨平台插件）以及 JSON 全量数据备份恢复。需要完整桌面级能力时，在「连接」页输入服务器地址即可直连完整版，断网自动回退离线模式。</p>
+            <div class="actions">
+              <a class="button amber" id="android-apk-download" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">下载 Android 通用 APK (v0.4.5) <b aria-hidden="true">↓</b></a>
+              <a class="button secondary" id="android-docs-link" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">查看 Android 说明 <b aria-hidden="true">↗</b></a>
+            </div>
+            <p class="microcopy">支持 Android 7.0+ (API 24+) · 通用 APK（无需区分架构） · 离线数据保存在本机，支持 JSON 导入导出与 GitHub 应用内检查更新。</p>
+          </div>
+          <div class="feature-row">
+            <article class="feature"><span class="feature-index">01</span><h4>离线记忆与笔记</h4><p>随时随地刷 CUE 记忆卡、管理待办任务与搜索编辑 Markdown 笔记，不依赖网络。</p></article>
+            <article class="feature"><span class="feature-index">02</span><h4>番茄专注 + 环境音</h4><p>内置 25/45/60 分钟专注预设、白噪/深海粉噪合成器与 Android 原生完成通知。</p></article>
+            <article class="feature"><span class="feature-index">03</span><h4>移动端 AI &amp; 插件</h4><p>支持直连局域网 Ollama 或云端模型，并在手机端直接安装、更新与运行 GitHub 插件。</p></article>
+            <article class="feature"><span class="feature-index">04</span><h4>服务器直连双模式</h4><p>一键连接局域网或自托管 JackYun Web 享受完整 SQLite / RAG / 音乐库，断网自动切回离线。</p></article>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -143,7 +198,7 @@
         <header class="chapter-head reveal"><span class="kicker">JackYun PWA</span><h2>整个学习空间。<br>现在，它像一个 App。</h2><p class="chapter-lead">独立窗口、主屏幕图标、离线恢复与无缝更新。保留完整 Portal 能力，却少了浏览器的边界感。</p></header>
         <div class="stage pwa-stage reveal">
           <div class="product-copy">
-            <span class="product-number">PRODUCT 01 / WEB APP</span>
+            <span class="product-number">PRODUCT 03 / WEB APP &amp; PWA</span>
             <h3>打开，直接进入状态。</h3>
             <p>从桌面或主屏幕启动 JackYun。你的任务、复习、阅读与专注工具仍在熟悉的位置，并继续使用本地优先的同步方式。</p>
             <div class="actions"><button class="button blue" id="install-pwa" type="button"><span>安装 JackYun</span><b aria-hidden="true">↓</b></button><a class="button secondary" href="/dashboard">打开网页版 <b aria-hidden="true">↗</b></a></div>
@@ -168,7 +223,7 @@
               <div class="extension"><div class="ext-head"><img class="ext-logo" src="/jackyun-logo.png" alt=""><span><strong>JackYun Companion</strong><small>同步完成 · 本地优先</small></span></div><div class="protection"><div class="shield">◆</div><span><b>净网保护已开启</b><span>广告与追踪拦截正在运行</span></span><div class="toggle"></div></div><div class="ext-tabs"><span>概览</span><span>AI 自动</span><span>净网</span><span>工具</span></div><div class="ext-stats"><div class="ext-stat"><small>今日有效学习</small><b>82 分钟</b><div class="ext-progress"><i></i></div></div><div class="ext-stat"><small>每日目标</small><b>120 分钟</b></div></div><div class="ext-card"><strong>专注计时</strong><div class="ext-buttons"><span>25 分钟</span><span>50 分钟</span></div></div></div>
             </div>
             <div class="product-copy">
-              <span class="product-number">PRODUCT 02 / BROWSER EXTENSION</span>
+              <span class="product-number">PRODUCT 04 / BROWSER EXTENSION</span>
               <h3>守护每一次浏览。</h3>
               <p>在 Chrome 与 Edge 中记录真正有效的学习时间，过滤广告与追踪，联动 Portal 任务和专注记录。页面正文默认留在本机。</p>
               <div class="actions"><a class="button amber" id="companion-download" href="/downloads/jackyun-companion-v1.7.8.zip" download>下载 Companion <span id="companion-version">1.7.8</span> <b aria-hidden="true">↓</b></a><a class="button secondary" href="/downloads/companion-install.md" target="_blank" rel="noopener">安装指南 <b aria-hidden="true">↗</b></a></div>
@@ -185,14 +240,14 @@
       <div class="chapter-inner">
         <header class="chapter-head reveal"><span class="kicker">JackYun Watch</span><h2>抬起手腕，<br>看见下一件事。</h2><p class="chapter-lead">原生手表客户端，把课表、提醒与基础操作放在手边。面向 HUAWEI WATCH 4 的独立联网测试版。</p></header>
         <div class="stage companion-stage reveal">
-          <div class="product-copy"><span class="product-number">PRODUCT 03 / NATIVE WATCH APP</span><h3>为手腕上的操作而设计。</h3><p>课表、任务、专注计时与倒计日，抬腕即可查看；缓存课表支持离线使用。上下课提醒默认开启，系统闹钟配合后台守护，重启后恢复后续提醒，过滤过期通知。2.0.1 修复提醒通知过早消失的问题，并允许在未授予精确闹钟权限时测试后台通知投递。2.1.1 改进 AI 分步讲解和滚动稳定性；2.2.0-beta.1 随 APK 内置 KaTeX，离线排版行内与独立公式、矩阵、分段函数、对齐环境和 AMS 数学符号。2.3.0-beta.1 新增圆屏专属首页，将下一节课程、时间地点和实时倒计时放到首屏优先位置，并调整圆屏安全边距；方屏保留原课表布局。3.3.0-beta.1 改用门户 V5 课表资源，扩展全屏阅读与授权书架，并区分提醒守护状态和上下课闹钟通知。3.3.1-beta.1 修复重复课程提醒被误去重。3.3.2-beta.1 修复同步按钮反馈和 V5 快照超时：显示同步进度与排队重试，门户并发读取 Watch 所需字段并限制超长正文。公式需系统 WebView，缺失时回退文字。通知权限、提醒通道和手表厂商后台策略仍会影响实际提示；系统强行停止应用后需要重新打开。AI 支持 2000 字输入、流式回答和词典查询；轻量阅读浏览器支持搜索、文字网页与书签，不依赖系统浏览器；不支持 JavaScript 应用、图片、视频和网页登录。原生阅读器提供封面书架、自动滚动、正文搜索、主题、字号行距、书签与续读，适配圆屏和方屏。</p><div class="actions"><a class="button blue" href="/settings?section=watch">扫码登录与管理手表 <b aria-hidden="true">↗</b></a><a class="button secondary" href="/downloads/JackYun-Watch-3.3.2-beta.1.apk" download>下载通用 APK · 约 1.5 MB <b aria-hidden="true">↓</b></a></div><p class="microcopy">3.3.2-beta.1 · 1,486,295 bytes · SHA-256 F3623FBAF7C0EDC1CC4C69A1BADE2D4A9FA7AC5F67361A49D81C21F3091CE978 · HUAWEI WATCH 4 通用 APK，不含 CPU 原生库，无需选择 ARM32 / ARM64。首次使用请允许通知；如需准时唤醒，请开启精确闹钟，并按手表设置允许后台运行。通知会保留在通知栏，直到用户处理。WATCH 4 的实际锁屏投递、振动、圆屏触控和耗电仍需真机验证。</p></div>
+          <div class="product-copy"><span class="product-number">PRODUCT 05 / NATIVE WATCH APP</span><h3>为手腕上的操作而设计。</h3><p>课表、任务、专注计时与倒计日，抬腕即可查看；缓存课表支持离线使用。上下课提醒默认开启，系统闹钟配合后台守护，重启后恢复后续提醒，过滤过期通知。2.0.1 修复提醒通知过早消失的问题，并允许在未授予精确闹钟权限时测试后台通知投递。2.1.1 改进 AI 分步讲解和滚动稳定性；2.2.0-beta.1 随 APK 内置 KaTeX，离线排版行内与独立公式、矩阵、分段函数、对齐环境和 AMS 数学符号。2.3.0-beta.1 新增圆屏专属首页，将下一节课程、时间地点和实时倒计时放到首屏优先位置，并调整圆屏安全边距；方屏保留原课表布局。3.3.0-beta.1 改用门户 V5 课表资源，扩展全屏阅读与授权书架，并区分提醒守护状态和上下课闹钟通知。3.3.1-beta.1 修复重复课程提醒被误去重。3.3.2-beta.1 修复同步按钮反馈和 V5 快照超时：显示同步进度与排队重试，门户并发读取 Watch 所需字段并限制超长正文。公式需系统 WebView，缺失时回退文字。通知权限、提醒通道和手表厂商后台策略仍会影响实际提示；系统强行停止应用后需要重新打开。AI 支持 2000 字输入、流式回答和词典查询；轻量阅读浏览器支持搜索、文字网页与书签，不依赖系统浏览器；不支持 JavaScript 应用、图片、视频和网页登录。原生阅读器提供封面书架、自动滚动、正文搜索、主题、字号行距、书签与续读，适配圆屏和方屏。</p><div class="actions"><a class="button blue" href="/settings?section=watch">扫码登录与管理手表 <b aria-hidden="true">↗</b></a><a class="button secondary" href="/downloads/JackYun-Watch-3.3.2-beta.1.apk" download>下载通用 APK · 约 1.5 MB <b aria-hidden="true">↓</b></a></div><p class="microcopy">3.3.2-beta.1 · 1,486,295 bytes · SHA-256 F3623FBAF7C0EDC1CC4C69A1BADE2D4A9FA7AC5F67361A49D81C21F3091CE978 · HUAWEI WATCH 4 通用 APK，不含 CPU 原生库，无需选择 ARM32 / ARM64。首次使用请允许通知；如需准时唤醒，请开启精确闹钟，并按手表设置允许后台运行。通知会保留在通知栏，直到用户处理。WATCH 4 的实际锁屏投递、振动、圆屏触控和耗电仍需真机验证。</p></div>
           <div class="feature-row"><article class="feature"><span class="feature-index">01</span><h4>课表与提醒</h4><p>当前课程与倒计时，系统上下课闹钟配合后台守护，关闭页面后继续提醒。</p></article><article class="feature"><span class="feature-index">02</span><h4>任务与通知</h4><p>查看今日任务、完成或撤销完成，阅读账号通知并标记已读。</p></article><article class="feature"><span class="feature-index">03</span><h4>专注与倒计日</h4><p>开始、暂停或继续专注计时，查看重要日期还有多少天。</p></article><article class="feature"><span class="feature-index">04</span><h4>CUE 与同步</h4><p>查看待学数量和学科分布，离线操作在恢复联网后提交。</p></article></div>
         </div>
       </div>
     </section>
 
     <section class="ecosystem" id="together">
-      <div class="ecosystem-inner reveal"><span class="kicker">Better together</span><h2>同一个学习空间。<br>在不同设备上陪伴你。</h2><p>PWA 负责完整学习空间，Companion 记录浏览器中的专注，Watch 将课表与提醒带到手腕。它们连接同一个 JackYun 账号。</p><div class="orbit" aria-hidden="true"><div class="orbit-core"><img src="/jackyun-logo.png" alt=""></div><span class="orbit-product pwa">PWA · Your workspace</span><span class="orbit-product companion">Companion · Your browser</span><span class="orbit-product cloud">Sync · Your progress</span></div><div class="closing-actions"><button class="button blue" type="button" data-install-pwa>安装 PWA</button><a class="button amber" href="/downloads/jackyun-companion-v1.7.8.zip" download>下载 Companion</a></div></div>
+      <div class="ecosystem-inner reveal"><span class="kicker">Better together</span><h2>同一个学习空间。<br>在每一台设备上陪伴你。</h2><p>macOS 桌面端提供旗舰本地 AI 与防分心体验，Android 客户端覆盖移动离线与随身复习，Web / PWA 在任意浏览器即开即用，Companion 守护浏览专注，Watch 把课表与提醒带到手腕。</p><div class="orbit" aria-hidden="true"><div class="orbit-core"><img src="/jackyun-logo.png" alt=""></div><span class="orbit-product pwa">macOS · Android · Web</span><span class="orbit-product companion">Companion · Plugins</span><span class="orbit-product cloud">Sync · Local First</span></div><div class="closing-actions"><button class="button blue" type="button" data-install-pwa>安装 PWA</button><a class="button amber" href="/downloads/jackyun-companion-v1.7.8.zip" download>下载 Companion</a></div></div>
     </section>
   </main>
 
@@ -254,6 +309,17 @@
     addEventListener('keydown', function (event) { if (event.key === 'Escape') modal.classList.remove('open'); });
 
     if (standalone) { installStatus.textContent = '已安装 · 当前正在独立应用中运行'; installButtons.forEach(function (button) { button.textContent = '已安装'; button.disabled = true; }); }
+
+    (function wireMultiPlatformLinks() {
+      const repoBase = 'https://github.com/YunfanShi/JackYun';
+      const ver = '0.4.5';
+      const setHref = function (id, url) { const el = document.getElementById(id); if (el) el.href = url; };
+      setHref('macos-dmg-download', repoBase + '/releases/download/v' + ver + '/JackYun-Desktop-' + ver + '-macos-arm64.dmg');
+      setHref('web-tarball-download', repoBase + '/releases/download/v' + ver + '/jackyun-web-' + ver + '.tar.gz');
+      setHref('android-apk-download', repoBase + '/releases/download/v' + ver + '/JackYun-Android-' + ver + '-universal.apk');
+      setHref('github-releases-link', repoBase + '/releases/latest');
+      setHref('android-docs-link', repoBase + '/tree/main/android');
+    })();
 
     fetch('/downloads/companion-release.json').then(function (response) { return response.ok ? response.json() : null; }).then(function (release) {
       if (!release) return;

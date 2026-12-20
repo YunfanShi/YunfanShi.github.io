@@ -30,6 +30,8 @@ const translations: TranslationMap = {
   'nav.reading':              { zh: 'Reading 阅读器',      en: 'Reading' },
   'nav.learning-resources':   { zh: '学习网站收录',         en: 'Learning Resources' },
   'nav.userscripts':          { zh: '网站插件大全',         en: 'Userscript Library' },
+  'nav.plugins':              { zh: 'GitHub 插件市场',      en: 'GitHub Plugin Store' },
+  'nav.products':             { zh: '多端客户端下载',       en: 'Apps & Downloads' },
   'nav.vocab':                { zh: '词汇宝库',             en: 'Vocab Treasury' },
   'nav.memory':               { zh: '记忆 Memory',          en: 'Memory' },
   'nav.definitions':          { zh: '定义卡片',             en: 'Definition Cards' },

@@ -50,6 +50,8 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   { id: 'beta', labelKey: 'nav.beta', icon: 'science', href: '/beta', group: 'tools', protected: true, betaOnly: true },
   { id: 'studio', labelKey: 'nav.studio', icon: 'auto_awesome', href: '/studio', group: 'tools', protected: true },
   { id: 'userscripts', labelKey: 'nav.userscripts', icon: 'extension', href: '/userscripts', group: 'tools' },
+  { id: 'plugins', labelKey: 'nav.plugins', icon: 'hub', href: '/plugins', group: 'tools' },
+  { id: 'products', labelKey: 'nav.products', icon: 'devices', href: '/products', group: 'system' },
   { id: 'music-player', labelKey: 'nav.music-player', icon: 'music_note', href: '/music', group: 'relax', variantGroup: 'music', variant: 'player' },
   { id: 'music-sync', labelKey: 'nav.music-sync', icon: 'sync_alt', href: '/music-sync', group: 'relax', variantGroup: 'music', variant: 'sync' },
   { id: 'bilibili-sync', labelKey: 'nav.bilibili-sync', icon: 'smart_display', href: '/bilibili-sync', group: 'relax' },
