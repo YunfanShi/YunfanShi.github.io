@@ -1,4 +1,5 @@
 @import "highlight.js/styles/github-dark.min.css";
+@import "./macos-design-system.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

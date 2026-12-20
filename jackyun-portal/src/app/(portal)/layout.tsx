@@ -27,6 +27,7 @@ import type { BetaEnrollmentStatus } from '@/lib/beta';
 import { isAdminIdentity } from '@/lib/admin-auth';
 import BrowserAiBridge from '@/components/modules/browser-ai-bridge';
 import ServerFailureNotice from '@/components/layout/server-failure-notice';
+import CrossDeviceBridge from '@/components/layout/cross-device-bridge';
 import { getFeatureAccessSnapshot } from '@/actions/reader';
 
 const DEFAULT_SIDEBAR_PREFS: SidebarPreferences = DEFAULT_NAVIGATION_PREFERENCES;
@@ -69,6 +70,7 @@ function PortalShell({claims,claimsError,children,settings=null,navigationUsage=
       <OfflineWorkspaceSync userId={user?.id??null} />
       <WorkspaceIdle userId={user?.id??null} />
       <div data-portal-shell className="isolate flex h-[100dvh] min-h-0 overflow-hidden bg-[var(--background)]">
+        <CrossDeviceBridge />
         <Sidebar initialPrefs={sidebarPrefs} adaptiveScores={adaptiveScores} initialIsAdmin={isAdmin} betaActive={betaEnrollment?.status==='accepted'} allowedFeatureKeys={featureSnapshot&&Object.keys(featureSnapshot.features).length?Object.values(featureSnapshot.features).filter(feature=>feature.allowed).map(feature=>feature.key):['reading']} />
         <div data-portal-content className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Topbar user={user} betaActive={betaEnrollment?.status==='accepted'} isAdmin={isAdmin} />

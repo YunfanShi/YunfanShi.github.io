@@ -1,0 +1,381 @@
+/* JackYun Unified Cross-Platform Design System (macOS Obsidian & Alabaster Parity + Phone/Foldable/Tablet Responsive) */
+
+:root {
+  --jy-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --jy-ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --jy-ease-press: cubic-bezier(0.2, 0, 0, 1);
+  --jy-safe-top: env(safe-area-inset-top, 0px);
+  --jy-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --jy-safe-left: env(safe-area-inset-left, 0px);
+  --jy-safe-right: env(safe-area-inset-right, 0px);
+}
+
+:root[data-theme="dark"] {
+  --background: #09090d;
+  --foreground: #f5f5f7;
+  --card: rgba(255, 255, 255, 0.048);
+  --card-elevated: rgba(15, 17, 26, 0.84);
+  --card-border: rgba(255, 255, 255, 0.095);
+  --card-border-hover: rgba(255, 255, 255, 0.17);
+  --sidebar-bg: rgba(255, 255, 255, 0.045);
+  --sidebar-border: rgba(255, 255, 255, 0.095);
+  --muted-foreground: rgba(255, 255, 255, 0.58);
+  --brand: #60a5fa;
+  --brand-strong: #93c5fd;
+  --accent: #60a5fa;
+  --canvas-glow: radial-gradient(ellipse 75% 42% at 50% -12%, rgba(96, 165, 250, 0.12), transparent 72%);
+  --surface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.085), 0 12px 32px -16px rgba(0, 0, 0, 0.65);
+  --surface-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 18px 40px -14px rgba(0, 0, 0, 0.78);
+  --btn-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --btn-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 20px -6px rgba(0, 0, 0, 0.6);
+  --btn-shadow-active: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme="gray"] {
+  --background: #14161d;
+  --foreground: #f4f5f8;
+  --card: rgba(255, 255, 255, 0.062);
+  --card-elevated: rgba(24, 27, 38, 0.86);
+  --card-border: rgba(255, 255, 255, 0.115);
+  --card-border-hover: rgba(255, 255, 255, 0.2);
+  --sidebar-bg: rgba(255, 255, 255, 0.055);
+  --sidebar-border: rgba(255, 255, 255, 0.11);
+  --muted-foreground: rgba(255, 255, 255, 0.64);
+  --brand: #74b0ff;
+  --brand-strong: #93c5fd;
+  --accent: #74b0ff;
+  --canvas-glow: radial-gradient(ellipse 75% 42% at 50% -12%, rgba(116, 176, 255, 0.12), transparent 72%);
+  --surface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 12px 30px -16px rgba(0, 0, 0, 0.5);
+  --surface-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.17), 0 16px 36px -12px rgba(0, 0, 0, 0.6);
+  --btn-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.17);
+  --btn-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.23), 0 8px 18px -5px rgba(0, 0, 0, 0.44);
+  --btn-shadow-active: inset 0 1px 2px rgba(0, 0, 0, 0.36), 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+:root[data-theme="light"],
+:root:not([data-theme]) {
+  --background: #f1f4fa;
+  --foreground: #0d0f14;
+  --card: rgba(255, 255, 255, 0.72);
+  --card-elevated: rgba(255, 255, 255, 0.9);
+  --card-border: rgba(15, 23, 42, 0.08);
+  --card-border-hover: rgba(15, 23, 42, 0.15);
+  --sidebar-bg: rgba(255, 255, 255, 0.68);
+  --sidebar-border: rgba(15, 23, 42, 0.08);
+  --muted-foreground: rgba(15, 23, 42, 0.58);
+  --brand: #2563eb;
+  --brand-strong: #1d4ed8;
+  --accent: #2563eb;
+  --canvas-glow: radial-gradient(ellipse 80% 42% at 50% -12%, rgba(59, 130, 246, 0.08), transparent 72%);
+  --surface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 10px 26px -14px rgba(15, 23, 42, 0.12);
+  --surface-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 1), 0 16px 32px -12px rgba(15, 23, 42, 0.17);
+  --btn-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  --btn-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 8px 18px -6px rgba(15, 23, 42, 0.15);
+  --btn-shadow-active: inset 0 1px 2px rgba(15, 23, 42, 0.14), 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--brand) 28%, transparent);
+  color: var(--foreground);
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Noto Sans SC", "Inter", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.008em;
+}
+
+/* Global Portal Fluid Ambient Mesh Backdrop (1-to-1 match with macOS Desktop) */
+.jy-portal-fluid-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.jy-portal-fluid-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(120px);
+  will-change: transform;
+}
+
+:root[data-theme="dark"] .jy-portal-fluid-orb-a,
+:root[data-theme="gray"] .jy-portal-fluid-orb-a {
+  width: min(560px, 78vw);
+  height: min(560px, 78vw);
+  left: -110px;
+  top: -120px;
+  background: #3730a3;
+  opacity: 0.42;
+}
+
+:root[data-theme="dark"] .jy-portal-fluid-orb-b,
+:root[data-theme="gray"] .jy-portal-fluid-orb-b {
+  width: min(580px, 82vw);
+  height: min(580px, 82vw);
+  right: -120px;
+  bottom: -140px;
+  background: #581c87;
+  opacity: 0.36;
+}
+
+:root[data-theme="dark"] .jy-portal-fluid-orb-c,
+:root[data-theme="gray"] .jy-portal-fluid-orb-c {
+  width: min(460px, 68vw);
+  height: min(460px, 68vw);
+  left: 34%;
+  top: 22%;
+  background: #0369a1;
+  opacity: 0.24;
+}
+
+:root[data-theme="light"] .jy-portal-fluid-orb-a,
+:root:not([data-theme]) .jy-portal-fluid-orb-a {
+  width: min(560px, 78vw);
+  height: min(560px, 78vw);
+  left: -100px;
+  top: -120px;
+  background: #93c5fd;
+  opacity: 0.34;
+}
+
+:root[data-theme="light"] .jy-portal-fluid-orb-b,
+:root:not([data-theme]) .jy-portal-fluid-orb-b {
+  width: min(580px, 82vw);
+  height: min(580px, 82vw);
+  right: -120px;
+  bottom: -140px;
+  background: #c4b5fd;
+  opacity: 0.3;
+}
+
+:root[data-theme="light"] .jy-portal-fluid-orb-c,
+:root:not([data-theme]) .jy-portal-fluid-orb-c {
+  width: min(440px, 68vw);
+  height: min(440px, 68vw);
+  left: 36%;
+  top: 24%;
+  background: #a5f3fc;
+  opacity: 0.28;
+}
+
+/* Keep Portal shell layers cleanly above the fluid ambient backdrop */
+[data-portal-shell] > aside#portal-navigation,
+[data-portal-shell] > [data-portal-content] {
+  position: relative;
+  z-index: 1;
+}
+
+/* Floating Frosted Glass Sidebar (macOS Parity) */
+[data-portal-shell] aside#portal-navigation {
+  background: var(--sidebar-bg) !important;
+  backdrop-filter: blur(36px) saturate(165%);
+  -webkit-backdrop-filter: blur(36px) saturate(165%);
+  border-color: var(--sidebar-border) !important;
+  box-shadow: var(--surface-shadow);
+}
+
+/* Borderless Floating Glass Topbar */
+[data-portal-content] > header {
+  position: relative;
+  z-index: 40;
+  background: color-mix(in srgb, var(--background) 62%, transparent) !important;
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  border-bottom: 1px solid var(--card-border) !important;
+}
+
+/* Machined Rim Cards & L2 Glass Modals */
+[data-portal-main] :is(.rounded-2xl, .rounded-3xl) {
+  box-shadow: var(--surface-shadow);
+}
+
+[data-portal-main] :is(section, aside).bg-\[var\(--card\)\] {
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+}
+
+[data-portal-shell] :is([role="dialog"], [aria-modal="true"]) {
+  background: var(--card-elevated) !important;
+  backdrop-filter: blur(40px) saturate(175%);
+  -webkit-backdrop-filter: blur(40px) saturate(175%);
+  border-color: var(--card-border-hover);
+  box-shadow: var(--surface-shadow), 0 28px 68px -18px rgba(0, 0, 0, 0.52);
+}
+
+/* Frosted Glass Mobile Bottom Bar matching macOS Sidebar */
+.portal-mobile-nav {
+  background: color-mix(in srgb, var(--card-elevated) 84%, transparent) !important;
+  backdrop-filter: blur(32px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(175%) !important;
+  border-top: 1px solid var(--card-border) !important;
+  padding-bottom: max(0.35rem, var(--jy-safe-bottom)) !important;
+  padding-left: var(--jy-safe-left) !important;
+  padding-right: var(--jy-safe-right) !important;
+}
+
+/* Navigation pill active indicator matching macOS */
+[data-portal-shell] .jy-nav-link,
+[data-portal-shell] aside#portal-navigation a {
+  border-radius: 10px;
+  transition: background-color 140ms var(--jy-ease-out),
+              color 140ms var(--jy-ease-out),
+              transform 150ms var(--jy-ease-spring);
+}
+
+[data-portal-shell] aside#portal-navigation a[aria-current="page"] {
+  background: color-mix(in srgb, var(--foreground) 10%, transparent) !important;
+  color: var(--foreground) !important;
+  font-weight: 600 !important;
+  box-shadow: var(--btn-highlight), 0 2px 8px -4px rgba(0, 0, 0, 0.28);
+}
+
+/* Tactile spring press physics on buttons */
+[data-portal-main] button:active:not(:disabled):not([role="switch"]),
+[data-portal-content] > header button:active:not(:disabled) {
+  transform: scale3d(0.972, 0.972, 1);
+  transition-duration: 75ms;
+}
+
+[data-portal-main]:not(:has(> .portal-legacy-frame)) {
+  background-image: var(--canvas-glow);
+  background-repeat: no-repeat;
+}
+
+/* Dark/Gray native input readability guard */
+:root[data-theme="dark"] [data-portal-main] :is(select, input, textarea),
+:root[data-theme="gray"] [data-portal-main] :is(select, input, textarea) {
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] [data-portal-main] :is(select, input, textarea) {
+  color-scheme: light;
+}
+
+/* ============================================================================
+   MULTI-DEVICE RESPONSIVE MATRIX:
+   Compact Phone (<=380px) · Standard Phone (381-767px) ·
+   Foldable / Portrait Tablet (768-1023px) · Landscape Tablet / Desktop (>=1024px)
+   ============================================================================ */
+
+/* Guarantee zero horizontal blowout in split-screen, foldables, and narrow phones */
+[data-portal-shell],
+[data-portal-content],
+[data-portal-main],
+[data-portal-main] > div,
+[data-portal-main] section,
+[data-portal-main] article {
+  min-width: 0;
+}
+
+/* Compact Phones (e.g. 320px-380px: iPhone SE, Galaxy Flip cover, compact Android) */
+@media (max-width: 380px) {
+  [data-portal-main]:not(:has(> .portal-legacy-frame)) {
+    padding-left: max(0.625rem, var(--jy-safe-left)) !important;
+    padding-right: max(0.625rem, var(--jy-safe-right)) !important;
+  }
+  [data-portal-content] > header {
+    padding-left: max(0.625rem, var(--jy-safe-left)) !important;
+    padding-right: max(0.625rem, var(--jy-safe-right)) !important;
+  }
+  [data-portal-main] .grid-cols-2,
+  [data-portal-main] .grid-cols-3,
+  [data-portal-main] .grid-cols-4 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  [data-portal-main] h1 {
+    font-size: 1.375rem !important;
+    line-height: 1.25 !important;
+  }
+}
+
+/* Standard & Large Phones (<= 767px) */
+@media (max-width: 767px) {
+  [data-portal-content] > header {
+    padding-top: max(0.5rem, var(--jy-safe-top));
+    padding-left: max(0.75rem, var(--jy-safe-left));
+    padding-right: max(0.75rem, var(--jy-safe-right));
+  }
+  [data-portal-main]:not(:has(> .portal-legacy-frame)) {
+    padding-left: max(0.875rem, var(--jy-safe-left)) !important;
+    padding-right: max(0.875rem, var(--jy-safe-right)) !important;
+    padding-bottom: calc(5.25rem + var(--jy-safe-bottom)) !important;
+  }
+  [role="dialog"] {
+    width: calc(100vw - 1.25rem - var(--jy-safe-left) - var(--jy-safe-right)) !important;
+    max-width: 100% !important;
+    border-radius: 1.25rem !important;
+  }
+  .jy-dashboard-bento {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0.875rem !important;
+  }
+}
+
+/* Foldables Unfolded & Portrait Tablets (768px - 1023px) */
+@media (min-width: 768px) and (max-width: 1023px) {
+  [data-portal-content] > header {
+    padding-top: max(0.625rem, var(--jy-safe-top));
+    padding-left: max(1.25rem, var(--jy-safe-left));
+    padding-right: max(1.25rem, var(--jy-safe-right));
+  }
+  [data-portal-main]:not(:has(> .portal-legacy-frame)) {
+    padding-left: max(1.375rem, var(--jy-safe-left)) !important;
+    padding-right: max(1.375rem, var(--jy-safe-right)) !important;
+    padding-bottom: calc(5.25rem + var(--jy-safe-bottom)) !important;
+  }
+  [role="dialog"] {
+    max-width: min(680px, 90vw) !important;
+    border-radius: 1.5rem !important;
+  }
+  .jy-dashboard-bento {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 1.125rem !important;
+  }
+}
+
+/* Landscape Tablets & Desktops (>= 1024px: iPad / Galaxy Tab / Mi Pad / Fold Landscape / Mac) */
+@media (min-width: 1024px) {
+  [data-portal-shell] aside#portal-navigation {
+    padding-top: max(1rem, var(--jy-safe-top));
+    padding-bottom: max(1rem, var(--jy-safe-bottom));
+    padding-left: var(--jy-safe-left);
+  }
+  [data-portal-main]:not(:has(> .portal-legacy-frame)) {
+    padding-left: clamp(1.5rem, 2.6vw, 2.5rem) !important;
+    padding-right: clamp(1.5rem, 2.6vw, 2.5rem) !important;
+  }
+  .jy-dashboard-bento {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 1.25rem !important;
+  }
+}
+
+/* Android Shell Specific Polish (safe-area + touch ergonomics + keyboard clearance) */
+html[data-jy-platform="android"] {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[data-jy-platform="android"] [data-portal-shell] {
+  height: 100dvh;
+}
+
+html[data-jy-device="tablet"] [data-portal-main] {
+  font-size: 15.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jy-portal-fluid-orb {
+    filter: blur(80px);
+  }
+  [data-portal-main] button:active:not(:disabled) {
+    transform: none !important;
+  }
+}
