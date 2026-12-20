@@ -1,0 +1,39 @@
+[
+  {
+    "id": 301,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "requestDomains": [
+        "admiral.com",
+        "getadmiral.com",
+        "blockadblock.com",
+        "fuckadblock.com",
+        "adblockanalytics.com"
+      ],
+      "domainType": "thirdParty",
+      "resourceTypes": ["script", "xmlhttprequest"]
+    }
+  },
+  {
+    "id": 303,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "requestDomains": [
+        "addthis.com",
+        "sharethis.com",
+        "sumo.com",
+        "optinmonster.com",
+        "privy.com",
+        "hellobar.com",
+        "onesignal.com",
+        "cdn.onesignal.com",
+        "pushengage.com",
+        "pushcrew.com"
+      ],
+      "domainType": "thirdParty",
+      "resourceTypes": ["script", "xmlhttprequest"]
+    }
+  }
+]

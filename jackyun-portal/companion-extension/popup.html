@@ -4,53 +4,215 @@
 <body><main>
   <header class="app-header"><div class="logo">JY</div><div class="app-title"><h1>JackYun Companion</h1><p id="sync-state">正在读取状态…</p></div><button id="sync" class="icon" title="立即同步" aria-label="立即同步">↻</button></header>
   <section class="protection-bar"><div class="shield-mark" aria-hidden="true">◆</div><button id="open-adblock" class="protection-copy" type="button"><strong id="adblock-state">净网保护正在启动</strong><small id="adblock-site-state">广告与追踪拦截默认开启</small></button><label class="switch shield-switch" title="开启或关闭全部净网保护"><input id="adblock-master" type="checkbox"><span></span></label></section>
-  <div class="tabs" role="tablist"><button class="tab active" data-tab="home" role="tab">概览</button><button class="tab" data-tab="ai" role="tab">AI 自动</button><button class="tab" data-tab="adblock" role="tab">净网</button><button class="tab" data-tab="tools" role="tab">工具</button><button class="tab" data-tab="safety" role="tab">SafeGuard</button></div>
+  <div class="tabs" role="tablist"><button class="tab active" data-tab="home" role="tab">概览</button><button class="tab" data-tab="ai" role="tab">AI 互通</button><button class="tab" data-tab="vpn" role="tab">网络</button><button class="tab" data-tab="adblock" role="tab">净网</button><button class="tab" data-tab="tools" role="tab">工具</button><button class="tab" data-tab="safety" role="tab">SafeGuard</button></div>
 
   <section class="panel active" data-panel="home">
-    <section id="signed-out" hidden><div class="hero"><span class="eyebrow">隐私优先学习助手</span><h2>把学习记录带回 JackYun</h2><p>登录后同步有效学习时间、专注记录、稍后学习和设备设置。</p><button id="sign-in" class="primary wide">登录 JackYun 账号</button></div></section>
-    <section id="signed-in" hidden>
-      <div class="stats"><article><span>今日有效学习</span><strong id="today">0 分钟</strong><div class="progress"><i id="progress"></i></div></article><article><span>每日目标</span><strong id="goal-label">120 分钟</strong><small id="site-count">0 个网站</small></article></div>
+    <section class="card">
+      <div class="section-title"><h2>学习资料收件箱</h2><span id="inbox-status">读取中…</span></div>
+      <label class="stack"><span>Desktop 配对码</span><input id="inbox-key" type="password" autocomplete="off" placeholder="输入 48 位配对码"></label>
+      <div class="buttons"><button type="button" id="inbox-pair">连接 Desktop</button><button type="button" id="inbox-sync">重试发送</button><button type="button" id="inbox-open">打开收件箱</button></div>
+      <label class="stack"><span>附加图片（可选，最大 2 MiB）</span><input id="inbox-image" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+      <button type="button" class="wide primary" id="inbox-capture">保存当前网页和选中文本</button>
+      <div id="inbox-items" class="muted" aria-live="polite"></div>
+    </section>
+    <section class="card seiue-bridge-card" id="seiue-bridge-card">
+      <div class="section-title"><h2>JackYun Desktop 本地互联</h2><span id="seiue-bridge-badge">检测中…</span></div>
+      <p id="seiue-bridge-detail" class="muted">自动与本机 JackYun Desktop 同步课表、本地 AI、专注拦截规则与 SEIUE Token。</p>
+      <div id="desktop-live-pills" class="desktop-pills"></div>
+      <div class="desktop-quick-grid">
+        <button type="button" data-desktop-route="/ai">AI 工作台</button>
+        <button type="button" data-desktop-route="/schedule">日程与 CUE</button>
+        <button type="button" data-desktop-route="/notes">本地笔记库</button>
+        <button type="button" data-desktop-float="timetable">课表灵动岛</button>
+        <button type="button" data-desktop-software="jackyun-scanner">4K 试卷扫描</button>
+        <button type="button" data-desktop-route="/plugins">软件与插件</button>
+        <button type="button" data-desktop-route="/review">CUE 刷题</button>
+        <button type="button" data-desktop-route="/focus">专注中心</button>
+      </div>
+      <div class="buttons">
+        <button id="seiue-open" class="primary" type="button">打开 SEIUE</button>
+        <button id="seiue-renew-now" type="button">自动续期</button>
+        <button id="seiue-sync-now" type="button">刷新</button>
+      </div>
+    </section>
+    <section id="signed-in">
+      <section class="card">
+        <div class="section-title"><h2>当前页面 · 桌面端互通</h2><span id="desktop-notes-badge">右键也可直接触发</span></div>
+        <p id="current-page" class="truncate muted">未检测到支持的页面</p>
+        <div class="dual-actions">
+          <button id="save-page" class="primary" type="button">剪藏到桌面笔记库</button>
+          <button id="ask-desktop-ai" type="button">悬浮 AI 讲解此页</button>
+        </div>
+        <div class="page-util-row">
+          <button id="page-screenshot-inbox" type="button" title="截取当前可见画面并发送到学习资料收件箱">截图发收件箱</button>
+          <button id="page-copy-md" type="button" title="提取当前页面标题、链接与正文为 Markdown">复制 Markdown</button>
+          <button id="page-toggle-pip" type="button" title="将当前页面视频弹出为悬浮画中画窗口">视频画中画</button>
+        </div>
+      </section>
+      <div class="stats" style="margin-top:9px"><article><span>今日有效学习</span><strong id="today">0 分钟</strong><div class="progress"><i id="progress"></i></div></article><article><span>每日目标</span><strong id="goal-label">120 分钟</strong><small id="site-count">0 个网站</small></article></div>
       <section class="card"><div class="section-title"><h2>今日网站</h2><span id="device"></span></div><div id="sites" class="sites"></div></section>
-      <section class="card"><div class="section-title"><h2>专注计时</h2><span id="focus-state">尚未开始</span></div><div class="buttons"><button data-focus="25" class="primary">25 分钟</button><button data-focus="50">50 分钟</button><button id="stop-focus" class="danger">结束</button></div></section>
-      <section class="card"><h2>当前页面</h2><p id="current-page" class="truncate muted">未检测到支持的页面</p><button id="save-page" class="wide">加入稍后学习</button></section>
-      <section class="card settings-card"><div class="section-heading"><div><span class="eyebrow">Sync & Privacy</span><h2>同步与隐私</h2></div><span class="privacy-badge">本地优先</span></div>
+      <section class="card"><div class="section-title"><h2>专注计时（与桌面端联动）</h2><span id="focus-state">尚未开始</span></div><div class="buttons"><button data-focus="25" class="primary">25 分钟</button><button data-focus="50">50 分钟</button><button id="stop-focus" class="danger">结束</button></div></section>
+      <section class="card settings-card"><div class="section-heading"><div><span class="eyebrow">Local First · Privacy</span><h2>本地统计与隐私</h2></div><span class="privacy-badge">纯本地运行</span></div>
         <div class="setting-row"><div><strong>有效时间统计</strong><small>失焦、后台和空闲时自动暂停</small></div><label class="switch"><input id="enabled" type="checkbox"><span></span></label></div>
         <div class="setting-row"><div><strong>AI 网站计入学习</strong><small>ChatGPT、Claude、Gemini 等</small></div><label class="switch"><input id="count-ai" type="checkbox"><span></span></label></div>
         <div class="setting-row compact"><label for="goal">每日目标</label><input id="goal" type="number" min="10" max="1440" step="10"></div>
         <div class="setting-row compact"><label for="idle">空闲暂停</label><select id="idle"><option value="30">30 秒</option><option value="60">60 秒</option><option value="120">2 分钟</option><option value="300">5 分钟</option></select></div>
         <button id="import-lite" class="wide subtle" type="button">导入 Companion Lite 备份</button><input id="lite-file" type="file" accept="application/json" hidden>
-        <p class="privacy-note"><strong>不会上传页面正文。</strong>普通统计只同步域名、分类和有效秒数；只有你主动收藏时才上传标题和完整链接。</p>
+        <p class="privacy-note"><strong>100% 本机直连，零云端跳转。</strong>所有统计、剪藏、AI 联动、拦截与 SEIUE 续期仅在本地与 JackYun Desktop 通信。</p>
       </section>
-      <nav><a href="https://jackyun.top/dashboard" target="_blank">Dashboard</a><a href="https://jackyun.top/study" target="_blank">学习计划</a><a href="https://jackyun.top/resources" target="_blank">资源库</a><a href="https://jackyun.top/time-management" target="_blank">时间管理</a></nav>
-      <button id="sign-out" class="text">退出此扩展账号</button>
     </section>
   </section>
 
   <section class="panel" data-panel="adblock">
-    <section class="intro adblock-intro"><span class="eyebrow">Built-in · Offline · China-ready</span><h2>清爽上网，专注真正重要的事</h2><p>双层拦截广告请求和页面残留，不依赖 Google、扩展商店或在线订阅。</p><div class="feature-pills"><span>广告请求</span><span>追踪器</span><span>广告空位</span><span>国内站点</span></div></section>
+    <section class="intro adblock-intro">
+      <span class="eyebrow">Built-in · Offline · GitHub Rules</span>
+      <h2>多源净网引擎 · 全方位拦截</h2>
+      <p>内置 EasyList、EasyPrivacy、EasyList China、anti-AD、uAssets 与 Cookie 横幅规则，支持离线拦截、视频跳过与元素选择器。</p>
+      <div class="feature-pills"><span>EasyList</span><span>anti-AD</span><span>uAssets</span><span>Cookie 横幅</span><span>视频跳过</span></div>
+      <div class="adblock-stats-grid">
+        <article><span>本页拦截</span><strong id="adblock-stat-page">0</strong></article>
+        <article><span>今日累计</span><strong id="adblock-stat-today">0</strong></article>
+        <article><span>动态/订阅</span><strong id="adblock-stat-rules">0</strong></article>
+      </div>
+    </section>
     <section class="card adblock-card">
-      <div class="setting-row"><div><strong>净网保护</strong><small>总开关，默认开启</small></div><label class="switch"><input id="adblock-enabled" type="checkbox"><span></span></label></div>
-      <div class="setting-row"><div><strong>增强隐私保护</strong><small>拦截分析、行为追踪与统计信标</small></div><label class="switch"><input id="adblock-privacy" type="checkbox"><span></span></label></div>
+      <div class="setting-row"><div><strong>净网保护</strong><small>总开关，默认开启（5 套本地规则集）</small></div><label class="switch"><input id="adblock-enabled" type="checkbox"><span></span></label></div>
+      <div class="setting-row"><div><strong>增强隐私保护</strong><small>EasyPrivacy：拦截分析、指纹与追踪信标</small></div><label class="switch"><input id="adblock-privacy" type="checkbox"><span></span></label></div>
+      <div class="setting-row"><div><strong>国内站点增强</strong><small>EasyList China + anti-AD：百度/CSDN/知乎/B站</small></div><label class="switch"><input id="adblock-china" type="checkbox"><span></span></label></div>
+      <div class="setting-row"><div><strong>弹窗与 Cookie 横幅</strong><small>EasyList Cookie + Fanboy：清理 GDPR 遮罩与防滚动锁</small></div><label class="switch"><input id="adblock-annoyances" type="checkbox"><span></span></label></div>
+      <div class="setting-row"><div><strong>视频广告自动跳过</strong><small>YouTube 自动点击跳过并加速贴片广告</small></div><label class="switch"><input id="adblock-video" type="checkbox"><span></span></label></div>
+      <div class="setting-row"><div><strong>反广告检测脚本</strong><small>uBO / AdGuard Scriptlets：中和反屏蔽检测</small></div><label class="switch"><input id="adblock-anti" type="checkbox"><span></span></label></div>
       <div class="setting-row"><div><strong>隐藏广告空位</strong><small>清理网页中遗留的推广卡片与空白区域</small></div><label class="switch"><input id="adblock-cosmetic" type="checkbox"><span></span></label></div>
-      <button id="adblock-current-site" class="wide site-toggle" type="button">在当前网站暂停保护</button>
+      <div class="dual-actions">
+        <button id="adblock-picker" type="button">手动屏蔽元素</button>
+        <button id="adblock-sync-github" type="button">更新 GitHub 规则</button>
+      </div>
+      <p id="adblock-sync-info" class="current-host">当前使用本地内置开源规则库（100% 离线可用）</p>
+      <div class="dual-actions">
+        <button id="adblock-pause-once" class="site-toggle" type="button">在此网站暂停一次</button>
+        <button id="adblock-current-site" type="button">始终放行此网站</button>
+      </div>
       <p id="adblock-current-host" class="current-host">当前页面不支持站点设置</p>
-      <details class="advanced"><summary>始终放行的网站</summary><label class="stack"><span>每行一个域名；修改后点击保存</span><textarea id="adblock-allowlist" rows="4" placeholder="example.com"></textarea></label></details>
+      <details class="advanced"><summary>自定义过滤规则（ABP / uBO 语法）</summary><label class="stack"><span>支持 ||domain^、@@||site^、##.selector、host##.selector</span><textarea id="adblock-custom-rules" rows="4" placeholder="||ads.example.com^"></textarea></label></details>
+      <details class="advanced"><summary>始终放行的网站</summary><label class="stack"><span>每行一个域名；修改后点击保存</span><textarea id="adblock-allowlist" rows="3" placeholder="example.com"></textarea></label></details>
       <button id="adblock-save" class="wide primary" type="button">保存净网设置</button>
       <button id="show-guide" class="wide subtle" type="button">重新查看功能指引</button>
-      <p class="privacy-note"><strong>全部在本机完成。</strong>访问记录和网页正文不会因净网功能被上传。若页面异常，可在上方醒目开关关闭全部保护，或仅放行当前网站。</p>
+      <p class="privacy-note"><strong>全部在本机完成。</strong>集成 EasyList、EasyPrivacy、EasyList China、anti-AD、CJX's Annoyance 与 uAssets 开源规则思想；访问记录与网页正文永不上传。</p>
     </section>
   </section>
 
   <section class="panel" data-panel="ai">
-    <section class="ai-automation-hero"><div class="ai-automation-heading"><div><span class="eyebrow">BETA AUTOMATION</span><h2>网页 AI 全自动处理</h2></div><span id="automation-version" class="automation-version">v—</span></div><div id="automation-status" class="automation-ready"><i></i><div><strong>正在检查自动化引擎…</strong><span id="automation-detail">等待任务</span></div><time id="automation-elapsed"></time></div><ol class="automation-flow"><li data-stage="opening"><b>1</b><span>打开</span></li><li data-stage="filling"><b>2</b><span>发送</span></li><li data-stage="waiting"><b>3</b><span>等待</span></li><li data-stage="receiving"><b>4</b><span>接收</span></li><li data-stage="complete"><b>5</b><span>返回</span></li></ol><p>任务进行时，即使切到 AI 网站，也能从这里查看当前步骤。</p><button id="open-ai-settings" class="wide ai-primary" type="button">选择 AI 与对话上下文</button><details class="advanced"><summary>BETA 自动化日志</summary><div id="beta-ai-logs" class="module-list">尚无日志</div></details></section>
+    <section class="ai-automation-hero">
+      <div class="ai-automation-heading"><div><span class="eyebrow">JACKYUN DESKTOP AI BRIDGE</span><h2>桌面端 AI 互通与自动处理</h2></div><span id="automation-version" class="automation-version">v—</span></div>
+      <div id="desktop-ai-banner" class="desktop-ai-banner">正在检测本机 JackYun Desktop AI 服务…</div>
+      <div id="automation-status" class="automation-ready"><i></i><div><strong>正在检查自动化引擎…</strong><span id="automation-detail">等待来自 JackYun Desktop 的任务</span></div><time id="automation-elapsed"></time></div>
+      <ol class="automation-flow"><li data-stage="opening"><b>1</b><span>打开</span></li><li data-stage="filling"><b>2</b><span>发送</span></li><li data-stage="waiting"><b>3</b><span>等待</span></li><li data-stage="receiving"><b>4</b><span>接收</span></li><li data-stage="complete"><b>5</b><span>返回</span></li></ol>
+      <p>所有 AI 配置与任务仅与本机 JackYun Desktop 通信，绝不跳转外部云端网站。</p>
+      <div class="dual-actions">
+        <button id="open-ai-settings" class="ai-primary" type="button">打开桌面 AI 设置</button>
+        <button id="open-ai-quick-float" type="button">唤起桌面悬浮 AI</button>
+      </div>
+      <div class="ai-quick-ask">
+        <input id="ai-quick-prompt" type="text" maxlength="500" placeholder="直接向悬浮 AI 提问（自动附带当前网页上下文）…">
+        <button id="ai-quick-send" class="ai-primary" type="button">快问</button>
+      </div>
+      <div class="ai-providers-section">
+        <div class="section-title"><h2>网页 AI 实时状态（点击切页 / 打开）</h2><span id="ai-providers-count">检测中…</span></div>
+        <div id="ai-provider-grid" class="ai-provider-grid"></div>
+      </div>
+      <details class="advanced"><summary>桌面 AI 桥接日志</summary><div id="beta-ai-logs" class="module-list">尚无日志</div></details>
+    </section>
+  </section>
+
+  <section class="panel" data-panel="vpn">
+    <section class="card vpn-hero">
+      <div class="vpn-hero-head">
+        <div id="vpn-grade-box" class="vpn-score-ring">
+          <strong id="vpn-grade">--</strong>
+          <span id="vpn-score">待测</span>
+        </div>
+        <div class="vpn-hero-copy">
+          <div class="section-title"><h2 id="vpn-headline">VPN 节点全能体检</h2><span id="vpn-checked-at">尚未检测</span></div>
+          <p id="vpn-verdict" class="muted">涵盖多源交叉定位、IPv6、带宽/并发测速、多目标延迟、WebRTC 泄漏与 17 项 AI/学术/流媒体解锁检测。</p>
+        </div>
+      </div>
+      <div id="vpn-subscores" class="vpn-subscores">
+        <div class="vpn-subscore"><span>延迟</span><strong id="vpn-sub-latency">--</strong></div>
+        <div class="vpn-subscore"><span>带宽</span><strong id="vpn-sub-speed">--</strong></div>
+        <div class="vpn-subscore"><span>解锁</span><strong id="vpn-sub-services">--</strong></div>
+        <div class="vpn-subscore"><span>纯净</span><strong id="vpn-sub-purity">--</strong></div>
+        <div class="vpn-subscore"><span>隐私</span><strong id="vpn-sub-privacy">--</strong></div>
+      </div>
+      <div class="vpn-note-row">
+        <input id="vpn-node-label" type="text" maxlength="60" placeholder="可选：输入节点备注（如 东京-IEPL-01），便于历史横向对比">
+      </div>
+      <button id="vpn-run-full" class="primary vpn-full-btn" type="button">一键全面体检（全套测试）</button>
+      <div class="vpn-actions">
+        <button id="vpn-run-geo" type="button">定位纯净</button>
+        <button id="vpn-run-speed" type="button">测速延迟</button>
+        <button id="vpn-run-services" type="button">服务解锁</button>
+        <button id="vpn-run-privacy" type="button">隐私泄漏</button>
+      </div>
+      <div id="vpn-progress" class="vpn-progress" hidden><i id="vpn-progress-bar"></i></div>
+    </section>
+
+    <section class="card">
+      <div class="section-title"><h2>测速与多目标延迟</h2><span id="vpn-speed-source">Cloudflare / CDN</span></div>
+      <div class="vpn-metrics">
+        <article><span>首次下载</span><strong id="vpn-down">--</strong><small>Mbps</small></article>
+        <article><span>持续吞吐</span><strong id="vpn-up">--</strong><small>Mbps</small></article>
+        <article><span>平均延迟</span><strong id="vpn-latency">--</strong><small id="vpn-minmax">ms</small></article>
+        <article><span>抖动与丢包</span><strong id="vpn-jitter">--</strong><small id="vpn-loss">--</small></article>
+      </div>
+      <div class="vpn-geo-rows" style="margin-top:8px">
+        <div class="vpn-geo-row"><span>4 路并发小包加载</span><strong id="vpn-concurrency">--</strong></div>
+      </div>
+      <div id="vpn-target-grid" class="vpn-target-grid"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-title"><h2>多源定位与 IP 纯净度</h2><span id="vpn-routing-mode">待检测</span></div>
+      <div class="vpn-geo-rows">
+        <div class="vpn-geo-row"><span>海外出口 IPv4</span><strong id="vpn-global-ip">--</strong></div>
+        <div class="vpn-geo-row"><span>IPv6 双栈状态</span><strong id="vpn-ipv6">--</strong></div>
+        <div class="vpn-geo-row"><span>归属地区</span><strong id="vpn-global-loc">--</strong></div>
+        <div class="vpn-geo-row"><span>运营商 / ASN</span><strong id="vpn-global-isp">--</strong></div>
+        <div class="vpn-geo-row"><span>节点属性与风险</span><strong id="vpn-ip-type">--</strong></div>
+        <div class="vpn-geo-row"><span>Cloudflare 边缘</span><strong id="vpn-cf-colo">--</strong></div>
+        <div class="vpn-geo-row"><span>国内直连出口</span><strong id="vpn-cn-loc">--</strong></div>
+      </div>
+      <div id="vpn-cross-list" class="vpn-cross-list"></div>
+      <ul id="vpn-notes" class="vpn-notes"></ul>
+    </section>
+
+    <section class="card">
+      <div class="section-title"><h2>隐私与泄漏检测</h2><span id="vpn-privacy-summary">待检测</span></div>
+      <div id="vpn-privacy-grid" class="vpn-privacy-grid"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-title"><h2>全场景服务解锁矩阵</h2><span id="vpn-services-summary">待检测</span></div>
+      <div id="vpn-services-groups"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-title"><h2>节点历史对比</h2><span id="vpn-history-count">0 条记录</span></div>
+      <div id="vpn-history-list" class="vpn-history-list"></div>
+      <div class="dual-actions">
+        <button id="vpn-copy-report" type="button">复制完整报告</button>
+        <button id="vpn-clear-history" class="danger" type="button">清空历史</button>
+      </div>
+    </section>
   </section>
 
   <section class="panel" data-panel="tools">
-    <section class="intro"><span class="eyebrow">Hosted source included</span><h2>网站工具已合并</h2><p>Companion 随包保留本站托管脚本源码，并把适合长期启用的功能原生整合为可独立关闭的模块。</p></section>
+    <section class="intro"><span class="eyebrow">Hosted source included</span><h2>内置学习工具</h2><p>Companion 原生整合常用学习脚本，可在本地独立开关，无需依赖外部站点。</p></section>
     <section class="card tool-settings">
       <div class="setting-row"><div><strong>清理跟踪链接</strong><small>移除常见广告与分享追踪参数</small></div><label class="switch"><input id="tool-clean-links" type="checkbox"><span></span></label></div>
       <div class="setting-row"><div><strong>ZNotes 键盘刷题</strong><small>1–4 选项，Enter 下一题</small></div><label class="switch"><input id="tool-znotes" type="checkbox"><span></span></label></div>
       <div class="setting-row"><div><strong>BestExam PDF 整理</strong><small>把试卷页链接整理为 PDF 下载项</small></div><label class="switch"><input id="tool-bestexam" type="checkbox"><span></span></label></div>
+      <div class="setting-row"><div><strong>视频倍速快捷键</strong><small>课程/视频页按 [ / ] 调速（0.5x–3.0x），按 \ 切换 1x/2x</small></div><label class="switch"><input id="tool-video-speed" type="checkbox"><span></span></label></div>
+      <div class="setting-row"><div><strong>解除网页复制限制</strong><small>恢复学习与文章页的文本选中和右键复制</small></div><label class="switch"><input id="tool-unlock-copy" type="checkbox"><span></span></label></div>
       <div class="setting-row"><div><strong>Discord 图片保护</strong><small>默认隐藏聊天大图，点击单张查看</small></div><label class="switch"><input id="tool-image-shield" type="checkbox"><span></span></label></div>
       <div class="setting-row"><div><strong>双时区浮窗</strong><small>Discord/Bilibili 显示中国与 UTC−6</small></div><label class="switch"><input id="tool-timezone" type="checkbox"><span></span></label></div>
       <button id="tools-save" class="wide primary" type="button">保存内置工具</button>
@@ -68,7 +230,7 @@
       <div class="dual-input"><label>翻译等待（分钟）<input id="sg-grace" type="number" min="1" max="10"></label><label>学习放行（分钟）<input id="sg-study" type="number" min="5" max="120"></label></div>
       <details class="advanced"><summary>高级站点规则</summary><label class="stack"><span>额外教育网站（每行一个域名）</span><textarea id="sg-education" rows="3" placeholder="example.edu.cn"></textarea></label><label class="stack"><span>额外视频/游戏黑名单</span><textarea id="sg-entertainment" rows="3" placeholder="video.example.cn"></textarea></label><div class="domain-editor"><span>自定义分类拦截域名</span><textarea id="sg-domain-input" rows="2" placeholder="example.com, another.example"></textarea><div class="domain-actions"><select id="sg-domain-category"><option>Pornography</option><option>Videos</option><option>Novels</option><option>Gaming</option><option>Social</option></select><button id="sg-add-domain" type="button">添加域名</button></div><div id="sg-site-list" class="sg-site-list"></div></div></details>
       <button id="sg-save" class="wide primary" type="button">保存 SafeGuard 设置</button>
-      <p class="privacy-note">页面文本只在当前标签页本地计算语言比例，不会发送到 JackYun 或翻译服务。实际翻译数据由你选择的浏览器/沉浸式翻译设置决定。</p>
+      <p class="privacy-note">页面文本只在当前标签页本地计算语言比例，不会发送到任何云端或翻译服务。实际翻译数据由你选择的浏览器/沉浸式翻译设置决定。</p>
     </section>
   </section>
   <p id="notice" role="status"></p>

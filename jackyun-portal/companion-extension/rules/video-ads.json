@@ -1,0 +1,65 @@
+[
+  {
+    "id": 401,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||youtube.com/api/stats/ads",
+      "resourceTypes": ["xmlhttprequest", "ping", "image", "other"]
+    }
+  },
+  {
+    "id": 402,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||youtube.com/pagead/",
+      "resourceTypes": ["script", "image", "xmlhttprequest", "sub_frame", "other"]
+    }
+  },
+  {
+    "id": 403,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||youtube.com/ptracking",
+      "resourceTypes": ["xmlhttprequest", "ping", "image", "other"]
+    }
+  },
+  {
+    "id": 404,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||youtube.com/get_midroll_info",
+      "resourceTypes": ["xmlhttprequest", "other"]
+    }
+  },
+  {
+    "id": 405,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "requestDomains": [
+        "fwmrm.net",
+        "innovid.com",
+        "imasdk.googleapis.com",
+        "valf.atm.youku.com",
+        "iyes.youku.com",
+        "ad.api.3g.youku.com",
+        "cupid.iqiyi.com",
+        "msg.71.am",
+        "t7z.cupid.iqiyi.com",
+        "t7z.cupid.ptqy.gitv.tv",
+        "l.qq.com",
+        "livew.l.qq.com",
+        "vd.l.qq.com",
+        "p.l.qq.com",
+        "dp3.qq.com",
+        "cm.bilibili.com"
+      ],
+      "domainType": "thirdParty",
+      "resourceTypes": ["script", "xmlhttprequest", "media", "sub_frame", "image", "other"]
+    }
+  }
+]

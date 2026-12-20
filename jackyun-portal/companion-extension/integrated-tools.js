@@ -100,9 +100,70 @@
     document.body.appendChild(badge);
   }
 
+  function installVideoSpeedKeys() {
+    if (config.videoSpeedKeys === false || !/^https?:$/.test(location.protocol)) return;
+    let hud = null;
+    let hideTimer = null;
+    const showHud = (rate) => {
+      if (!hud) {
+        hud = document.createElement('div');
+        hud.id = 'jackyun-video-speed-hud';
+        hud.style.cssText = 'position:fixed;top:24px;left:50%;z-index:2147483646;transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(15,23,42,0.88);color:#f8fafc;border:1px solid rgba(255,255,255,0.16);font:700 13px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;box-shadow:0 10px 28px rgba(0,0,0,0.35);backdrop-filter:blur(10px);pointer-events:none;transition:opacity 0.2s ease';
+        document.body.appendChild(hud);
+      }
+      hud.textContent = `播放倍速 · ${rate.toFixed(2).replace(/\.00$/, '.0')}x`;
+      hud.style.opacity = '1';
+      hud.style.display = 'block';
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => {
+        if (hud) hud.style.opacity = '0';
+      }, 1100);
+    };
+    const pickVideo = () => {
+      const videos = [...document.querySelectorAll('video')].filter((v) => v.readyState > 0 || v.videoWidth > 0);
+      if (!videos.length) return null;
+      const playing = videos.find((v) => !v.paused && !v.ended);
+      if (playing) return playing;
+      return videos.sort((a, b) => (b.clientWidth * b.clientHeight) - (a.clientWidth * a.clientHeight))[0];
+    };
+    document.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || target?.isContentEditable) return;
+      if (!['[', ']', '\\'].includes(event.key)) return;
+      const video = pickVideo();
+      if (!video) return;
+      let next = Number(video.playbackRate || 1);
+      if (event.key === '[') next = Math.max(0.5, Math.round((next - 0.25) * 100) / 100);
+      else if (event.key === ']') next = Math.min(3.0, Math.round((next + 0.25) * 100) / 100);
+      else if (event.key === '\\') next = Math.abs(next - 1.0) < 0.05 ? 2.0 : 1.0;
+      video.playbackRate = next;
+      showHud(next);
+    });
+  }
+
+  function installUnlockCopySelect() {
+    if (config.unlockCopySelect === false || !/^https?:$/.test(location.protocol)) return;
+    const skipHosts = [
+      'localhost', '127.0.0.1', 'chatgpt.com', 'claude.ai', 'gemini.google.com',
+      'chat.deepseek.com', 'chat.qwen.ai', 'perplexity.ai', 'docs.google.com',
+      'sheets.google.com', 'slides.google.com', 'notion.so', 'figma.com', 'github.com', 'seiue.com',
+    ];
+    if (skipHosts.some((skip) => host === skip || host.endsWith(`.${skip}`))) return;
+    const style = document.createElement('style');
+    style.id = 'jackyun-unlock-copy-style';
+    style.textContent = 'article,main,p,pre,code,.content,.article{user-select:text!important;-webkit-user-select:text!important}';
+    (document.head || document.documentElement).appendChild(style);
+    for (const evt of ['copy', 'cut', 'selectstart', 'contextmenu']) {
+      document.addEventListener(evt, (e) => { e.stopPropagation(); }, true);
+    }
+  }
+
   cleanTrackingLinks();
   installZNotesHelper();
   installBestExamDownloads();
   installDiscordImageShield();
   installTimezoneBadge();
+  installVideoSpeedKeys();
+  installUnlockCopySelect();
 })();
