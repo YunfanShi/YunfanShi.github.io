@@ -150,6 +150,13 @@ export default function Topbar({ user, betaActive = false, isAdmin = false }: To
         )}
         <div className="portal-desktop-actions hidden lg:flex items-center gap-2"><Button
           variant="ghost" size="icon"
+          onClick={() => window.__JACKYUN_OPEN_INTEROP__?.()}
+          title={lang === 'en' ? 'Mac Interop & Data Export' : 'Mac 互联与数据导出'}
+          aria-label={lang === 'en' ? 'Mac Interop & Data Export' : 'Mac 互联与数据导出'}
+        >
+          <span className="material-icons-round text-lg" aria-hidden="true">devices</span>
+        </Button><Button
+          variant="ghost" size="icon"
           onClick={toggleTheme}
 
           title={THEME_META[theme].label}
@@ -164,6 +171,7 @@ export default function Topbar({ user, betaActive = false, isAdmin = false }: To
           <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
             <DropdownMenuTrigger asChild><Button ref={moreRef} variant="ghost" size="icon" aria-label="更多页面操作" onPointerDown={event => setPortalContainer(getDialogContainer(event.currentTarget))} onKeyDown={event => setPortalContainer(getDialogContainer(event.currentTarget))}><span aria-hidden="true" className="material-icons-round">more_horiz</span></Button></DropdownMenuTrigger>
             <DropdownMenuContent portalContainer={portalContainer} align="end" onCloseAutoFocus={event => { if (logoutOpen || document.querySelector('[data-ui-dialog][data-state="open"]')) event.preventDefault(); }}>
+              <DropdownMenuItem onSelect={() => window.__JACKYUN_OPEN_INTEROP__?.()}>{lang === 'en' ? 'Mac Interop & Export' : 'Mac 互联与数据导出'}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => window.location.reload()}>{lang === 'en' ? 'Refresh page' : '刷新网页'}</DropdownMenuItem>
               <DropdownMenuItem onSelect={toggleTheme}>{THEME_META[theme].label}</DropdownMenuItem>
               {showFullscreen && <DropdownMenuItem onSelect={() => { if (moreRef.current) fullscreenAction.current?.toggle(moreRef.current); }}>全屏</DropdownMenuItem>}

@@ -261,23 +261,6 @@ export default function CrossDeviceBridge() {
         <div className="jy-portal-fluid-orb jy-portal-fluid-orb-c" />
       </div>
 
-      {/* Subtle Obsidian Floating Interop Trigger on Android (compact, never blocks content) */}
-      {isAndroid && (
-        <button
-          type="button"
-          onClick={() => {
-            window.JackYunAndroid?.haptic?.('light');
-            window.JackYunAndroid?.openMacConnectHub?.();
-          }}
-          title="Mac 互联与原生设置"
-          aria-label="Mac 互联与原生设置"
-          className="fixed left-3 top-[max(0.5rem,var(--jy-safe-top))] z-50 hidden h-8 items-center gap-1.5 rounded-full border border-[var(--card-border)] bg-[var(--card-elevated)] px-2.5 text-[11px] font-medium text-[var(--foreground)] shadow-sm backdrop-blur-xl sm:inline-flex"
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          Mac 互联
-        </button>
-      )}
-
       {/* Cross-Device Interop Modal (Web & Android) */}
       {modalOpen && (
         <div
