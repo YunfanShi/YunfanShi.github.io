@@ -323,98 +323,128 @@
       <style>
         :host{all:initial;position:fixed;inset:0;z-index:2147483647;color-scheme:dark}
         *{box-sizing:border-box}
-        @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+        @keyframes fadeIn{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:scale(1)}}
+        @keyframes driftA{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(34px,24px,0) scale(1.08)}}
+        @keyframes driftB{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-32px,-26px,0) scale(1.06)}}
+        @keyframes pulseDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}
         .screen{
           position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-          padding:40px 24px 64px;
-          background:#000000;
-          color:#ffffff;
-          font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC","Helvetica Neue",sans-serif;
+          padding:40px 24px 72px;overflow:hidden;
+          background:#09090d;
+          color:#f5f5f7;
+          font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC",sans-serif;
           -webkit-font-smoothing:antialiased;
-          animation:fadeIn .18s ease-out both;
           user-select:none;-webkit-user-select:none;
         }
+        .orb{position:fixed;border-radius:9999px;pointer-events:none;filter:blur(110px);will-change:transform}
+        .orb-a{width:min(620px,92vw);height:min(620px,92vw);left:-140px;top:-160px;background:radial-gradient(circle,rgba(79,70,229,.42),rgba(59,130,246,.14) 52%,transparent 74%);animation:driftA 18s ease-in-out infinite}
+        .orb-b{width:min(640px,94vw);height:min(640px,94vw);right:-160px;bottom:-180px;background:radial-gradient(circle,rgba(124,58,237,.36),rgba(56,189,248,.12) 52%,transparent 74%);animation:driftB 22s ease-in-out infinite}
         .top-line{
-          position:fixed;inset:0 0 auto;height:2px;background:rgba(255,255,255,.07);
+          position:fixed;inset:0 0 auto;height:2.5px;background:rgba(255,255,255,.07);z-index:2;
         }
         .top-fill{
-          height:100%;width:100%;background:#ff3b30;transition:width .9s linear;
+          height:100%;width:100%;
+          background:linear-gradient(90deg,#60a5fa,#818cf8,#a78bfa);
+          box-shadow:0 0 14px rgba(96,165,250,.55);
+          transition:width .9s linear;
         }
-        .center{
+        .card{
+          position:relative;z-index:1;
           display:flex;flex-direction:column;align-items:center;text-align:center;
-          max-width:680px;width:100%;
+          width:min(540px,92vw);padding:46px 36px 40px;border-radius:32px;
+          background:rgba(255,255,255,.052);
+          backdrop-filter:blur(44px) saturate(175%);-webkit-backdrop-filter:blur(44px) saturate(175%);
+          border:1px solid rgba(255,255,255,.11);
+          box-shadow:0 32px 90px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.12);
+          animation:fadeIn .28s cubic-bezier(.16,1,.3,1) both;
         }
         .mission{
-          display:inline-flex;align-items:center;gap:9px;
-          font-size:14px;font-weight:500;letter-spacing:.01em;color:rgba(255,255,255,.52);
-          margin-bottom:18px;
+          display:inline-flex;align-items:center;gap:8px;
+          padding:6px 14px;border-radius:999px;
+          background:rgba(96,165,250,.12);border:1px solid rgba(96,165,250,.24);
+          font-size:12.5px;font-weight:600;letter-spacing:.01em;color:#bfdbfe;
+          margin-bottom:22px;
         }
         .dot{
-          width:7px;height:7px;border-radius:50%;background:#ff3b30;flex:none;
+          width:7px;height:7px;border-radius:50%;background:#60a5fa;flex:none;
+          box-shadow:0 0 8px rgba(96,165,250,.85);
+          animation:pulseDot 2.2s ease-in-out infinite;
         }
         .clock{
-          font-size:clamp(84px, 16vw, 152px);
-          font-weight:300;
-          line-height:.96;
-          letter-spacing:-.05em;
+          font-size:clamp(68px, 13vw, 116px);
+          font-weight:600;
+          line-height:1;
+          letter-spacing:-.045em;
           font-variant-numeric:tabular-nums;
           color:#ffffff;
           margin:0;
         }
         .notice{
-          margin-top:26px;
-          font-size:15px;font-weight:400;letter-spacing:.01em;
-          color:rgba(255,255,255,.46);
+          margin-top:20px;
+          font-size:14px;font-weight:400;letter-spacing:.01em;
+          color:rgba(255,255,255,.56);
         }
         .notice .count{
-          color:#ff453a;font-weight:600;
+          color:#93c5fd;font-weight:600;
         }
         .notice .host{
-          color:rgba(255,255,255,.78);
-          font-family:ui-monospace,"SF Mono",Menlo,monospace;
-          font-size:13.5px;
+          display:inline-block;margin-left:4px;padding:2px 9px;border-radius:999px;
+          background:rgba(255,255,255,.08);color:rgba(255,255,255,.88);
+          font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12.5px;
         }
         .back-btn{
-          margin-top:44px;
-          height:44px;padding:0 36px;border-radius:999px;border:none;
-          background:#ffffff;color:#000000;
-          font-size:14px;font-weight:600;letter-spacing:.02em;cursor:pointer;
-          transition:opacity .15s ease,transform .12s ease;
+          margin-top:34px;
+          height:46px;padding:0 36px;border-radius:999px;border:none;
+          background:#ffffff;color:#09090d;
+          font-size:14px;font-weight:600;letter-spacing:.01em;cursor:pointer;
+          box-shadow:0 10px 28px rgba(0,0,0,.35);
+          transition:transform .2s cubic-bezier(.34,1.45,.64,1),opacity .15s ease;
         }
-        .back-btn:hover{opacity:.88}
-        .back-btn:active{transform:scale(.98)}
+        .back-btn:hover{opacity:.92;transform:translateY(-1px)}
+        .back-btn:active{transform:scale(.96)}
         .bottom{
-          position:fixed;inset:auto 32px 24px;
+          position:fixed;inset:auto 32px 24px;z-index:2;
           display:flex;align-items:center;justify-content:space-between;gap:16px;
-          font-size:12px;color:rgba(255,255,255,.24);
+          font-size:12px;color:rgba(255,255,255,.34);
+        }
+        .brand{
+          display:inline-flex;align-items:center;gap:8px;font-weight:600;color:rgba(255,255,255,.52);
+        }
+        .brand-mark{
+          display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;
+          background:rgba(255,255,255,.1);color:#fff;font-size:11px;font-weight:700;
         }
         .bottom-right{
-          display:flex;align-items:center;gap:18px;
+          display:flex;align-items:center;gap:12px;
         }
         .text-btn{
-          position:relative;padding:4px 0;border:none;background:transparent;
-          color:rgba(255,255,255,.28);font-size:12px;font-weight:400;cursor:pointer;
-          transition:color .15s ease;
+          position:relative;padding:6px 12px;border-radius:999px;
+          border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.04);
+          color:rgba(255,255,255,.58);font-size:12px;font-weight:500;cursor:pointer;
+          overflow:hidden;transition:color .15s ease,background .15s ease;
         }
-        .text-btn:hover{color:rgba(255,255,255,.68)}
+        .text-btn:hover{color:rgba(255,255,255,.92);background:rgba(255,255,255,.09)}
         .hold-line{
-          position:absolute;left:0;right:auto;bottom:0;height:1px;width:0%;
-          background:#ffffff;pointer-events:none;
+          position:absolute;left:0;bottom:0;height:2px;width:0%;
+          background:linear-gradient(90deg,#60a5fa,#a78bfa);pointer-events:none;
         }
         @media (max-width: 540px){
-          .bottom{inset:auto 20px 20px;flex-direction:column;gap:8px}
+          .card{padding:36px 24px 32px;border-radius:26px}
+          .bottom{inset:auto 20px 20px;flex-direction:column;gap:10px}
         }
       </style>
       <div class="screen" role="dialog" aria-modal="true" aria-label="专注管控">
+        <div class="orb orb-a"></div>
+        <div class="orb orb-b"></div>
         <div class="top-line"><div class="top-fill" id="focus-bar-fill"></div></div>
-        <main class="center">
+        <main class="card">
           <div class="mission"><span class="dot"></span><span id="focus-mission"></span></div>
           <div class="clock" id="focus-clock">--:--</div>
           <div class="notice" id="focus-notice"></div>
           <button class="back-btn" id="go-back">返回专注</button>
         </main>
         <div class="bottom">
-          <span>JackYun</span>
+          <span class="brand"><span class="brand-mark">J</span>JackYun Focus</span>
           <div class="bottom-right">
             <button class="text-btn" id="open-focus-center">专注中心</button>
             <button class="text-btn" id="add-edu-allow" hidden>
