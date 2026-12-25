@@ -61,11 +61,11 @@ const PRODUCTS = [
   },
   {
     id: 'scanner',
-    badge: 'macOS Native · 4K',
+    badge: 'macOS Native · CoreML',
     tone: 'bg-sky-500/18 text-sky-400',
     icon: 'document_scanner',
-    titleZh: 'JackYun Scanner 4K',
-    titleEn: 'JackYun Scanner 4K',
+    titleZh: 'JackYun Scanner',
+    titleEn: 'JackYun Scanner',
     taglineZh: 'Swift + Metal + CoreML Neural Engine 试卷扫描与错题提取',
     taglineEn: 'Native Swift + Metal + CoreML document scanner & mistake extractor',
     highlightsZh: [
@@ -208,8 +208,8 @@ export default function DesktopProductsPanel() {
             </h2>
             <p className="mt-1.5 text-sm leading-6 text-[var(--muted-foreground)]">
               {isEn
-                ? 'macOS Desktop, Mac LAN Server & /m Mobile App, Scanner 4K, Android, Companion Extension, Web & Watch — unified under Obsidian Glass.'
-                : '从 macOS 旗舰桌面端、Mac 局域网移动端 /m、CoreML 4K 扫描仪，到 Android、ChatGPT 费曼扩展与手表端，全端统一 Obsidian Glass 视觉语言与本地优先数据同步。'}
+                ? 'macOS Desktop, Mac LAN Server & Mobile, JackYun Scanner, Android, Companion Extension, Web & Watch — unified under Obsidian Glass.'
+                : '从 macOS 旗舰桌面端、Mac 局域网移动端、JackYun Scanner，到 Android、ChatGPT 费曼扩展与手表端，全端统一 Obsidian Glass 视觉语言与本地优先数据同步。'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
