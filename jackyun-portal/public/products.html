@@ -119,25 +119,25 @@
   <div class="ambient" aria-hidden="true"></div>
   <nav class="nav" aria-label="Products 导航">
     <a class="brand" href="#top"><img src="/jackyun-logo.png" alt=""><span>JackYun Products</span></a>
-    <div class="nav-links"><a href="#macos">macOS</a><a href="#android">Android</a><a href="#pwa">Web / PWA</a><a href="#companion">Companion</a><a href="#watch">Watch</a><a href="#together">协同</a></div>
-    <a class="nav-home" href="/dashboard"><span>进入网页版</span><b aria-hidden="true">↗</b></a>
+    <div class="nav-links"><a href="#macos">macOS</a><a href="#lan-mobile">LAN 移动端</a><a href="#scanner">Scanner 4K</a><a href="#android">Android</a><a href="#companion">Companion</a><a href="#pwa">Web / Watch</a></div>
+    <a class="nav-home" href="/dashboard"><span>进入工作台</span><b aria-hidden="true">↗</b></a>
   </nav>
 
   <main id="top">
     <section class="hero">
       <div class="hero-inner">
-        <span class="eyebrow">JackYun Product Family · v0.4.5</span>
+        <span class="eyebrow">JackYun Product Family · v0.4.7</span>
         <h1><span>让专注，拥有自己的形态。</span></h1>
-        <p class="hero-copy">macOS 原生桌面端、Android 移动端、Web / PWA 网页版、浏览器 Companion 与 Watch 手表端。无论是否安装客户端，学习空间始终在你手边。</p>
+        <p class="hero-copy">macOS 原生旗舰工作台、Mac LAN 本地服务器 &amp; 商业级移动端 /m、CoreML 4K 试卷扫描仪、Android 客户端、ChatGPT 费曼分屏扩展与 Watch 手表端。统一 Obsidian Glass 视觉语言，本地优先、全端协同。</p>
         <div class="hero-products" aria-label="JackYun 多端产品">
-          <a class="hero-tile" href="#macos"><img class="app-mark" src="/jackyun-logo.png" alt="JackYun macOS Desktop"><span class="tile-label">macOS 桌面端 · v0.4.5</span></a>
-          <a class="hero-tile" href="#android"><img class="companion-mark" src="/jackyun-logo.png" alt="JackYun Android"><span class="tile-label">Android 客户端 · v0.4.5</span></a>
+          <a class="hero-tile" href="#macos"><img class="app-mark" src="/jackyun-logo.png" alt="JackYun macOS Desktop"><span class="tile-label">macOS Desktop · v0.4.7</span></a>
+          <a class="hero-tile" href="#lan-mobile"><img class="companion-mark" src="/jackyun-logo.png" alt="JackYun Mobile & Android"><span class="tile-label">LAN /m &amp; Android · v0.4.7</span></a>
         </div>
         <div class="actions" style="justify-content:center;margin-top:24px">
           <a class="button blue" href="#macos">下载 macOS 版 ↓</a>
           <a class="button amber" href="#android">下载 Android APK ↓</a>
-          <a class="button secondary" href="#pwa">Web / PWA</a>
-          <a class="button secondary" href="/plugins">GitHub 插件市场 ↗</a>
+          <a class="button secondary" href="#scanner">JackYun Scanner 4K</a>
+          <a class="button secondary" href="/m">体验移动端 /m ↗</a>
         </div>
         <span class="scroll-cue"><i></i> Explore the family</span>
       </div>
@@ -145,25 +145,72 @@
 
     <section class="chapter" id="macos">
       <div class="chapter-inner">
-        <header class="chapter-head reveal"><span class="kicker">JackYun Desktop · macOS (Apple Silicon)</span><h2>本地优先的旗舰工作台。<br>为 Mac 深度打磨。</h2><p class="chapter-lead">Tauri 2 原生外壳 + 内置便携 Node 引擎，所有学习记录、笔记、任务与本地 AI 对话均保存在你的 Mac 本地 SQLite 与 Markdown 目录中，断网也能满血运行。</p></header>
+        <header class="chapter-head reveal"><span class="kicker">JackYun Desktop · macOS (Apple Silicon)</span><h2>本地优先的旗舰工作台。<br>为 Mac 深度打磨。</h2><p class="chapter-lead">Tauri 2 原生外壳 + 便携 Node 引擎 + SQLite WAL/FTS5 毫秒级全文检索引擎。所有学习记录、错题、任务与本地 AI 对话均保存在本机，断网也能满血运行。</p></header>
         <div class="stage companion-stage reveal">
           <div class="product-copy">
-            <span class="product-number">PRODUCT 01 / MACOS DESKTOP · v0.4.5</span>
+            <span class="product-number">PRODUCT 01 / MACOS DESKTOP · v0.4.7</span>
             <h3>原生速度，完整能力，零厂商锁定。</h3>
-            <p>内置 CUE FSRS 智能间隔重复记忆、滴答清单级自然语言任务与 macOS 原生到点通知、OLED 纯黑夜间模式、Ollama / LM Studio 本地大模型零配置发现（含 RAG 知识库 / AI 记忆 / MCP 工具 / Whisper STT &amp; Edge TTS）、系统级防分心护航与灵动岛、本地无损音乐与双源歌词、Google Drive 双向同步与 Time Machine 每日快照，并支持独立 <code>plugins/</code> 官方插件生态与 GitHub 插件市场一键更新。</p>
+            <p>内置 CUE FSRS 遗忘曲线与相似错题自动去重、今日智能开场与 7 日备考节奏预测、统一 7 天回收站与 5 秒撤销、SQLite FTS5 中英文全文检索、macOS 菜单栏常驻微控、双轨等功率 Crossfade 无损音乐工作室与物理媒体键接管、LM Studio / Ollama / MLX 本地 AI（支持自动重试与上下文预算裁剪）、系统级防分心护航与课表灵动岛，以及 12 款官方插件生态。</p>
             <div class="actions">
-              <a class="button blue" id="macos-dmg-download" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">下载 macOS DMG (v0.4.5) <b aria-hidden="true">↓</b></a>
+              <a class="button blue" id="macos-dmg-download" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">下载 macOS DMG (v0.4.7) <b aria-hidden="true">↓</b></a>
               <a class="button secondary" id="web-tarball-download" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">Web 自托管包 (tar.gz) <b aria-hidden="true">↓</b></a>
               <a class="button secondary" id="github-releases-link" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">GitHub Releases <b aria-hidden="true">↗</b></a>
-              <a class="button secondary" href="/plugins">浏览 GitHub 插件市场 <b aria-hidden="true">↗</b></a>
+              <a class="button secondary" href="/plugins">官方插件市场 <b aria-hidden="true">↗</b></a>
             </div>
-            <p class="microcopy">支持 Apple Silicon (M1 / M2 / M3 / M4) · macOS 13+ · 安装镜像内置「首次无法打开修复.command」与客户端内一键原子自更新（启动异常自动回退）。同时提供跨平台 Web 自托管包 <code>jackyun-web-0.4.5.tar.gz</code> 与 Docker 部署。</p>
+            <p class="microcopy">支持 Apple Silicon (M1 / M2 / M3 / M4) · macOS 13+ · 启动自动检测新版本、1 键 SQLite 快照备份与开机自启。同步提供跨平台自托管包 <code>jackyun-web-0.4.7.tar.gz</code>。</p>
           </div>
           <div class="feature-row">
-            <article class="feature"><span class="feature-index">01</span><h4>CUE FSRS &amp; 任务</h4><p>零卡顿图文公式答题卡、整卷考试计时器、自然语言任务录入与 macOS 系统通知提醒。</p></article>
-            <article class="feature"><span class="feature-index">02</span><h4>本地 AI + RAG + MCP</h4><p>自动发现 Ollama / LM Studio，内置长期记忆、自定义角色、PDF/Office 解析与 MCP 工具。</p></article>
-            <article class="feature"><span class="feature-index">03</span><h4>防分心与灵动岛</h4><p>系统级专注护航、可穿透幽灵模式悬浮窗、Class Island 课表岛与桌面音乐双源歌词。</p></article>
-            <article class="feature"><span class="feature-index">04</span><h4>GitHub 插件直连更新</h4><p>内置 12 款官方插件，应用内直连 GitHub 仓库检查版本、校验 SHA-256 并一键批量更新。</p></article>
+            <article class="feature"><span class="feature-index">01</span><h4>SQLite WAL + FTS5</h4><p>并发无锁读写、中英文 trigram 毫秒级检索、7 天回收站与增量同步游标。</p></article>
+            <article class="feature"><span class="feature-index">02</span><h4>本地 AI + 自动重试</h4><p>零配置发现 LM Studio / Ollama / MLX，内置瞬断重试、上下文预算裁剪与 AI 快问。</p></article>
+            <article class="feature"><span class="feature-index">03</span><h4>双轨音乐 &amp; 菜单栏</h4><p>双 audio 等功率无缝 Crossfade、macOS 媒体键接管与菜单栏快捷控制。</p></article>
+            <article class="feature"><span class="feature-index">04</span><h4>灵动岛 &amp; 防分心</h4><p>课表灵动岛、内置 7 大娱乐拦截词库与 Obsidian Glass 专注守护遮罩。</p></article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="lan-mobile">
+      <div class="chapter-inner">
+        <header class="chapter-head reveal"><span class="kicker" style="color:#818cf8">JackYun LAN Server &amp; Mobile /m</span><h2>把你的 Mac 变成私人服务器。<br>手机扫码，秒变原生 App。</h2><p class="chapter-lead">无需公网与云账号，同 Wi-Fi 或个人热点下手机/iPad 扫码即连 Mac 本机工作台；专属商业级 /m 移动端界面，支持弱网自动重连与 64 MB 流式快传。</p></header>
+        <div class="stage companion-stage reveal">
+          <div class="product-copy">
+            <span class="product-number">PRODUCT 02 / MAC LAN SERVER &amp; MOBILE APP · v0.4.7</span>
+            <h3>热点直连、离线队列、Mac 右上角实时可见。</h3>
+            <p>自动过滤 Parallels / Docker / VPN 虚拟网卡，精准识别 iPhone/手机个人热点与真实 Wi-Fi，多网络 1 键切换二维码。手机扫码直达专属 5-Tab 移动端 <code>/m</code>（今日节奏、错题闪卡、本机 AI 对话、专注与 Mac 音乐遥控、快传与剪贴板接力），具备指数退避自动重连、离线读缓存与弱网补传队列；Mac 窗口右上角实时显示移动端动态。</p>
+            <div class="actions">
+              <a class="button blue" href="/m">打开移动端 /m 界面 <b aria-hidden="true">↗</b></a>
+              <a class="button secondary" href="/settings">前往设置开启 LAN 模式 <b aria-hidden="true">↗</b></a>
+            </div>
+            <p class="microcopy">支持 iPhone / iPad Safari（支持添加到主屏幕 PWA 全屏运行）、Android Chrome 与任意局域网浏览器 · 一次性扫码令牌 + 6 位 PIN 防爆破锁定。</p>
+          </div>
+          <div class="feature-row">
+            <article class="feature"><span class="feature-index">01</span><h4>热点智能选路</h4><p>自动屏蔽虚拟机与 VPN 假 IP，优先识别个人热点与真实 Wi-Fi，切网自动恢复。</p></article>
+            <article class="feature"><span class="feature-index">02</span><h4>专属 /m 五大 Tab</h4><p>Apple iOS 风格无边框分组卡片：今日、错题闪卡、AI 对话、专注遥控、我的。</p></article>
+            <article class="feature"><span class="feature-index">03</span><h4>64MB 快传 &amp; 剪贴板</h4><p>手机直传任意文件至 Mac 下载目录（带进度条与速率），支持跨设备文字/链接接力。</p></article>
+            <article class="feature"><span class="feature-index">04</span><h4>弱网重连 &amp; 离线队列</h4><p>2s→15s 指数退避自动重连、离线读缓存、断网勾选/评分恢复连接后自动补传。</p></article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="scanner">
+      <div class="chapter-inner">
+        <header class="chapter-head reveal"><span class="kicker" style="color:#38bdf8">JackYun Scanner · 4K CoreML</span><h2>纸面试卷，一拍成册。<br>错题框选，直推 CUE。</h2><p class="chapter-lead">原生 Swift + Metal + Apple Neural Engine 深度学习文档扫描仪，打通「纸质试卷 → 高清 PDF / 微信小文件 → 错题直推 JackYun CUE」完整闭环。</p></header>
+        <div class="stage companion-stage reveal">
+          <div class="product-copy">
+            <span class="product-number">PRODUCT 03 / JACKYUN SCANNER 4K · MACOS NATIVE</span>
+            <h3>Neural Engine 四角识别，商业级扫描质感。</h3>
+            <p>内置 DocAligner LCNet100 CoreML 神经网络（ANE 毫秒级四角定位），支持 4K 摄像头原生最高画质与手机扫码随手拍（连入后自动休眠电脑镜头）；提供自动页码检测与缺页提醒、微信小文件压缩 PDF、15 步撤销重做、去阴影/去手写，以及在预览画布直接框选一道错题一键推送到 JackYun Desktop CUE 错题本。</p>
+            <div class="actions">
+              <a class="button blue" href="/plugins">在 JackYun Desktop 中启用 Scanner <b aria-hidden="true">↗</b></a>
+            </div>
+            <p class="microcopy">macOS 14+ 原生 Apple Silicon 应用 · 原子落盘保护 · 内置本地 AI 智能试卷命名。</p>
+          </div>
+          <div class="feature-row">
+            <article class="feature"><span class="feature-index">01</span><h4>CoreML 四角定位</h4><p>内置 DocAligner 神经网络，浅色桌面、斜拍与阴影环境下依然稳稳锁定纸边。</p></article>
+            <article class="feature"><span class="feature-index">02</span><h4>框选错题直推 CUE</h4><p>在扫描页直接拖框截取错题，OCR 自动提题干并推送到本机 JackYun 错题本。</p></article>
+            <article class="feature"><span class="feature-index">03</span><h4>缺页提醒 &amp; 压缩</h4><p>自动识别试卷页码并高亮缺页，新增微信小文件 PDF 压缩档兼顾清晰与体积。</p></article>
+            <article class="feature"><span class="feature-index">04</span><h4>15 步撤销 &amp; 随手拍</h4><p>⌘Z/⌘⇧Z 无损撤回编辑，手机扫码即变无线高拍仪，自动隐藏弹窗。</p></article>
           </div>
         </div>
       </div>
@@ -171,23 +218,23 @@
 
     <section class="chapter" id="android">
       <div class="chapter-inner">
-        <header class="chapter-head reveal"><span class="kicker" style="color:var(--green)">JackYun Android · Mobile &amp; Tablet</span><h2>与 macOS 同源品质，<br>手机、折叠屏与平板全适配。</h2><p class="chapter-lead">旗舰级 Android 原生外壳直接承载完整 JackYun Portal，复刻 macOS Obsidian &amp; Alabaster 视觉语言，100% 同步功能与数据，并原生打通与 Mac 桌面端的双向文件与数据互通。</p></header>
+        <header class="chapter-head reveal"><span class="kicker" style="color:var(--green)">JackYun Android · Mobile &amp; Tablet</span><h2>与 macOS 同源品质，<br>直连 Mac 与云端双模式。</h2><p class="chapter-lead">旗舰级 Android 原生外壳，手机/折叠屏/平板全形态适配；既可独立连接云端，也可像网页一样一键直连 Mac LAN 本地服务器，切热点自动追回新 IP。</p></header>
         <div class="stage companion-stage reveal">
           <div class="product-copy">
-            <span class="product-number">PRODUCT 02 / ANDROID APK · v0.4.5</span>
-            <h3>macOS 级视觉与体验，原生 Android 增强。</h3>
-            <p>打开即进入完整 JackYun 工作台（CUE 复习、任务课表、AI 助手、笔记、专注、音乐与插件），自动适配紧凑手机、标准手机、折叠屏与平板分屏布局。原生补齐动态深浅色状态栏、桌面长按快捷入口（App Shortcuts）、全屏视频横屏播放、屏幕常亮开关、系统分享接收、<code>MediaStore</code> 导出与原生分享面板，并内置 Mac 局域网 LocalDrop 双向互传与 GitHub APK 应用内检查更新。</p>
+            <span class="product-number">PRODUCT 04 / ANDROID APK · v0.4.7</span>
+            <h3>macOS 级视觉体验，原生热点快连。</h3>
+            <p>内置 Bonjour 与个人热点网段并发快探（校园网屏蔽 mDNS 也能 1 秒找到 Mac），手机端连接后自动直达专属 <code>/m</code> 界面，平板端自动启用宽屏工作台；切 Wi-Fi / 热点时自动重连新 IP，离线守护页支持自动倒计时重连与一键切回云端模式。</p>
             <div class="actions">
-              <a class="button amber" id="android-apk-download" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">下载 Android 通用 APK (v0.4.5) <b aria-hidden="true">↓</b></a>
+              <a class="button amber" id="android-apk-download" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">下载 Android 通用 APK (v0.4.7) <b aria-hidden="true">↓</b></a>
               <a class="button secondary" id="android-docs-link" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">查看 Android 说明 <b aria-hidden="true">↗</b></a>
             </div>
-            <p class="microcopy">支持 Android 7.0+ (API 24+) · 手机 / 折叠屏 / 平板通用 APK · Obsidian &amp; Alabaster 视觉一致 · 双向 Mac 互通与 GitHub 应用内更新。</p>
+            <p class="microcopy">支持 Android 7.0+ (API 24+) · 手机 / 折叠屏 / 平板通用 APK · 关闭不安全系统备份与公网明文流量，安全硬化。</p>
           </div>
           <div class="feature-row">
-            <article class="feature"><span class="feature-index">01</span><h4>全形态屏幕适配</h4><p>智能识别紧凑手机、标准手机、折叠屏与平板，支持分屏多窗口无重载切换与挖孔安全区。</p></article>
-            <article class="feature"><span class="feature-index">02</span><h4>macOS 一致风格</h4><p>完整同步 Obsidian &amp; Alabaster 视觉体系、动态系统栏着色、品牌启动页与触觉反馈。</p></article>
-            <article class="feature"><span class="feature-index">03</span><h4>Mac 双向互通</h4><p>内置 Mac 互通中心，支持局域网 LocalDrop 双向收发文件与文字，以及跨设备 JSON 导入导出。</p></article>
-            <article class="feature"><span class="feature-index">04</span><h4>原生能力与自更新</h4><p>支持长按快捷方式、全屏视频、专注防息屏、系统分享接收以及应用内直连 GitHub 检查更新。</p></article>
+            <article class="feature"><span class="feature-index">01</span><h4>热点 / 切网自动重连</h4><p>自动探测个人热点网关与 Bonjour，切网后自动发现 Mac 新地址并恢复会话。</p></article>
+            <article class="feature"><span class="feature-index">02</span><h4>全形态屏幕适配</h4><p>手机自动进入 /m 原生 5-Tab 体验，折叠屏与平板自动展开多栏工作台。</p></article>
+            <article class="feature"><span class="feature-index">03</span><h4>Mac 双向快传</h4><p>完整支持 64MB 流式文件快传、剪贴板接力、拍照入 CUE 与 LocalDrop。</p></article>
+            <article class="feature"><span class="feature-index">04</span><h4>原生能力与自更新</h4><p>支持长按快捷方式、全屏视频、专注防息屏与应用内直连 GitHub 检查更新。</p></article>
           </div>
         </div>
       </div>
@@ -312,7 +359,7 @@
 
     (function wireMultiPlatformLinks() {
       const repoBase = 'https://github.com/YunfanShi/JackYun';
-      const ver = '0.4.5';
+      const ver = '0.4.7';
       const setHref = function (id, url) { const el = document.getElementById(id); if (el) el.href = url; };
       setHref('macos-dmg-download', repoBase + '/releases/download/v' + ver + '/JackYun-Desktop-' + ver + '-macos-arm64.dmg');
       setHref('web-tarball-download', repoBase + '/releases/download/v' + ver + '/jackyun-web-' + ver + '.tar.gz');

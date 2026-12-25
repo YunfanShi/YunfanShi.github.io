@@ -38,6 +38,7 @@ const AiVisibilityControl = dynamic(() => import('@/components/settings/ai-visib
 const RedemptionCenter = dynamic(() => import('@/components/settings/redemption-center'), { loading: SettingsPanelLoading });
 const WatchSettingsPanel = dynamic(() => import('@/components/settings/watch-settings-panel'), { loading: SettingsPanelLoading });
 const AccountConnectionsPanel = dynamic(() => import('@/components/settings/account-connections-panel'), { loading: SettingsPanelLoading });
+const DesktopProductsPanel = dynamic(() => import('@/components/settings/desktop-products-panel'), { loading: SettingsPanelLoading });
 
 const categories = [
   { id: 'general', label: '常规', icon: 'tune', keywords: '语言 时区 启动 通知' },
@@ -54,6 +55,7 @@ const categories = [
   { id: 'ai', label: 'AI 与语音', icon: 'smart_toy', keywords: '模型 API Key TTS 朗读' },
   { id: 'data', label: '数据与隐私', icon: 'storage', keywords: '导出 保留 清除' },
   { id: 'advanced', label: '高级', icon: 'terminal', keywords: '日志 实验 诊断 反馈' },
+  { id: 'products', label: '产品与生态', icon: 'apps', keywords: '产品 下载 客户端 macOS Android Scanner Companion LAN 移动端 products download' },
   { id: 'about', label: '关于与支持', icon: 'info', keywords: '版本 更新 帮助 注销' },
 ] as const;
 type CategoryId = (typeof categories)[number]['id'];
@@ -121,6 +123,7 @@ export default function SettingsContent(props: Props) {
         {active === 'ai' && <><Panel title="平台额度" description="平台云端 API 按输入 Token + 输出 Token × 2 计费；个人 Key 不消耗套餐额度。"><AiQuotaCard value={props.aiQuota} /></Panel><Panel title="AI 配置" description="可选择管理员提供的云端 API、自己的加密 API Key，或人人可用的网页 AI 手动中转。"><AiConfigPanel initialBaseUrl={props.aiConfig.baseUrl} initialApiKey={props.aiConfig.apiKey} initialModel={props.aiConfig.model} initialProviderMode={props.aiConfig.providerMode ?? 'cloud'} initialBrowserProvider={props.aiConfig.browserProvider ?? 'chatgpt'} initialCompanionAutomation={props.aiConfig.companionAutomation === true} betaActive={props.betaActive} /></Panel><Panel title="语音"><TtsConfigPanel /></Panel></>}
         {active === 'data' && <><Panel title="本地分享" description="选取全部或单独页面，导出便携 JSON 并在另一台设备导入；文件标注页面和数据记录中的最后修改时间。"><LocalSharePanel userId={props.userId || 'guest'} /></Panel><Panel title="本地备份与云端备份" description="本机每个有数据的页面最多自动保留十个增量恢复版本；已有服务器备份可按需查看。"><BackupCenterPanel userId={props.userId || 'guest'} cloudEnabled={!isGuest} /></Panel></>}
         {active === 'advanced' && <><Panel title="高级设置" description="发布通道由管理员邀请和你的明确同意共同决定；收到 BETA 邀请时系统会显示测试协议。"><CloudPreferencesPanel sectionKey="advanced_preferences" initialValue={{ diagnostics: false, ...(settings.advanced_preferences || {}) }} fields={[{ key: 'diagnostics', label: '诊断信息', description: '发生错误时保存不含正文和密码的技术信息', type: 'boolean' }]} /></Panel><BugReportPanel /><LoggerViewerWrapper /></>}
+        {active === 'products' && <DesktopProductsPanel />}
         {active === 'about' && <><Panel title="关于 JackYun Portal"><div className="flex items-center gap-4"><BrandLogo size={48} className="h-12 w-12 shrink-0" /><div><strong>JackYun Portal</strong><p className="text-sm text-[var(--muted-foreground)]">版本 v{APP_VERSION}</p></div></div><Link href="/update" className="mt-5 inline-flex rounded-xl border border-[var(--card-border)] px-4 py-2 text-sm font-semibold">查看更新历史</Link></Panel>{!isGuest && <DeleteAccountPanel />}</>}
       </main>
     </div>
