@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useLanguage } from '@/components/language-provider';
 
 const GITHUB_RELEASE_BASE = 'https://github.com/YunfanShi/JackYun/releases/download/v0.4.7';
+const LIVE_PRODUCTS_URL = 'https://jackyun.top/products';
 
 const PRODUCTS = [
   {
@@ -133,27 +134,51 @@ const PRODUCTS = [
     external: true,
   },
   {
-    id: 'web-watch',
-    badge: 'Web / PWA / Watch',
+    id: 'pwa',
+    badge: 'Web / PWA · v0.4.7',
     tone: 'bg-amber-500/18 text-amber-400',
     icon: 'devices',
-    titleZh: 'Web 自托管版 / PWA / Watch',
-    titleEn: 'Web Self-Hosted / PWA / Watch',
-    taglineZh: '任意浏览器即开即用、Docker 自托管与 HUAWEI WATCH 4 手表端',
-    taglineEn: 'Installable PWA, cross-platform self-hosted bundle & HUAWEI WATCH 4 app',
+    titleZh: 'Web 自托管版 & PWA',
+    titleEn: 'Web Self-Hosted & PWA',
+    taglineZh: '任意浏览器即开即用、Docker / NAS 自托管与全平台 PWA',
+    taglineEn: 'Installable PWA and cross-platform Node / Docker self-hosted bundle',
     highlightsZh: [
       '跨平台自托管压缩包 jackyun-web-0.4.7.tar.gz，一条命令在任意主机启动',
       '支持 iOS / iPadOS / macOS / Android 浏览器添加至主屏幕全屏运行',
-      'Watch 3.3.2 原生手表端支持圆屏首页、离线课表与上下课系统闹钟提醒',
+      '与桌面端共享本地 SQLite (WAL + FTS5)、AI 桥接与 GitHub 插件市场',
     ],
     highlightsEn: [
       'Cross-platform self-hosted jackyun-web-0.4.7.tar.gz bundle',
       'Installable standalone PWA across iOS, iPadOS, macOS & Android',
-      'Watch 3.3.2 native app with round-screen home & offline timetable alarms',
+      'Shares SQLite (WAL + FTS5), AI bridge, and GitHub plugin registry',
     ],
     primaryHref: `${GITHUB_RELEASE_BASE}/jackyun-web-0.4.7.tar.gz`,
     primaryLabelZh: '下载 Web 自托管包',
     primaryLabelEn: 'Download Web Bundle',
+    external: true,
+  },
+  {
+    id: 'watch',
+    badge: 'HUAWEI WATCH 4 · v3.4.0',
+    tone: 'bg-cyan-500/18 text-cyan-400',
+    icon: 'watch',
+    titleZh: 'JackYun Watch 手表端',
+    titleEn: 'JackYun Watch',
+    taglineZh: 'Obsidian Glass OLED 圆屏端 · 课表闹钟、Mac 局域网遥控与离线公式阅读',
+    taglineEn: 'Obsidian Glass OLED watch app with timetable alarms & Mac Mesh remote',
+    highlightsZh: [
+      'v3.4.0 全新 Obsidian Glass OLED 视觉，圆屏首页优先展示下节课程与逐秒倒计时',
+      '接入 Mac Platform Mesh（:45820）：抬腕遥控 Mac 音乐播放与一键开启专注守护',
+      '上下课系统闹钟 + 离线 KaTeX 数学公式、流式 AI 问答与原生书架阅读器',
+    ],
+    highlightsEn: [
+      'v3.4.0 Obsidian Glass OLED UI with round-screen next-class countdown',
+      'Mac Platform Mesh (:45820) remote for music playback and Focus Guard',
+      'Exact class alarms, offline KaTeX math, streaming AI & native reader',
+    ],
+    primaryHref: 'https://jackyun.top/products#watch',
+    primaryLabelZh: '查看 Watch 3.4.0 与下载',
+    primaryLabelEn: 'Get Watch 3.4.0',
     external: true,
   },
 ];
@@ -166,34 +191,7 @@ export default function DesktopProductsPanel() {
     process.env.NEXT_PUBLIC_JACKYUN_DESKTOP === '1' &&
     (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost');
 
-  const openProductsShowcase = async (hash = '') => {
-    const targetPath = `/products.html${hash}`;
-    if (isLocalDesktop) {
-      try {
-        const res = await fetch('/__desktop/v1/windows', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'open',
-            id: 'win-products-showcase',
-            title: 'JackYun Products · 产品展示',
-            path: targetPath,
-            width: 1200,
-            height: 820,
-            alwaysOnTop: false,
-            visibleOnAllWorkspaces: false,
-            resizable: true,
-            decorations: true,
-          }),
-        });
-        if (res.ok) return;
-      } catch {}
-      window.location.assign(targetPath);
-      return;
-    }
-    const opened = window.open(targetPath, '_blank', 'noopener,noreferrer');
-    if (!opened) window.location.assign(targetPath);
-  };
+  const liveProductsHref = (hash = '') => `${LIVE_PRODUCTS_URL}${hash}`;
 
   return (
     <div className="space-y-5">
@@ -215,14 +213,15 @@ export default function DesktopProductsPanel() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => void openProductsShowcase()}
+            <a
+              href={liveProductsHref()}
+              target={isLocalDesktop ? undefined : '_blank'}
+              rel={isLocalDesktop ? undefined : 'noopener noreferrer'}
               className="inline-flex items-center gap-1.5 rounded-full bg-[var(--foreground)] px-4 py-2 text-xs font-semibold text-[var(--background)] transition-opacity hover:opacity-90"
             >
               <span className="material-icons-round text-sm">open_in_new</span>
-              <span>{isEn ? 'Open Full Products Page' : '打开完整产品展示页'}</span>
-            </button>
+              <span>{isEn ? 'Open jackyun.top/products' : '打开在线产品展示页'}</span>
+            </a>
             <a
               href="https://github.com/YunfanShi/JackYun/releases/latest"
               target={isLocalDesktop ? undefined : '_blank'}
@@ -289,13 +288,14 @@ export default function DesktopProductsPanel() {
                   <span aria-hidden="true">→</span>
                 </Link>
               )}
-              <button
-                type="button"
-                onClick={() => void openProductsShowcase(`#${item.id === 'web-watch' ? 'pwa' : item.id}`)}
+              <a
+                href={liveProductsHref(`#${item.id}`)}
+                target={isLocalDesktop ? undefined : '_blank'}
+                rel={isLocalDesktop ? undefined : 'noopener noreferrer'}
                 className="text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
               >
                 {isEn ? 'Details' : '详细介绍'} ↗
-              </button>
+              </a>
             </div>
           </article>
         ))}
