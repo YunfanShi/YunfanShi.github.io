@@ -114,6 +114,9 @@
     @media(max-width:600px){.nav{width:calc(100% - 24px)}.nav-home span{display:none}.hero{padding-top:130px}.hero-products{height:235px;margin-top:55px}.hero-tile{border-radius:26px}.app-mark,.companion-mark{width:105px;height:105px}.companion-mark{border-radius:28px;font-size:34px}.tile-label{bottom:20px;font-size:12px}.chapter{padding:110px 16px}.chapter-head{margin-bottom:45px}.stage{border-radius:28px}.pwa-stage,.companion-stage{padding:25px}.desktop-scene{min-height:360px;margin:20px -8px 0}.desktop-window{width:110%;transform:rotateY(-5deg) rotateX(2deg)}.float-badge{right:-8%;padding:9px 11px}.float-badge img{width:30px;height:30px}.browser-scene{min-height:455px;margin:12px -12px 0}.browser-page{left:0;width:90%}.extension{right:-4%;width:82%;padding:12px}.feature-row{grid-template-columns:1fr}.feature{min-height:0}.ecosystem{padding:130px 18px 90px}.orbit{height:310px;transform:scale(.58);margin:-5px -45%}.ecosystem p{font-size:17px}footer{align-items:flex-start;gap:20px;flex-direction:column}.actions .button{flex:1 1 auto}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.reveal{opacity:1;transform:none;transition:none}.hero-tile,.button{transition:none}}
   </style>
+<link rel="stylesheet" href="/shared/legacy-theme.css" data-jy-legacy-theme="1" />
+<script src="/jackyun-theme.js"></script>
+<script src="/shared/bilingual-bridge.js"></script>
 </head>
 <body>
   <div class="ambient" aria-hidden="true"></div>
@@ -366,6 +369,9 @@
       setHref('android-apk-download', repoBase + '/releases/download/v' + ver + '/JackYun-Android-' + ver + '-universal.apk');
       setHref('github-releases-link', repoBase + '/releases/latest');
       setHref('android-docs-link', repoBase + '/tree/main/android');
+      if (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') {
+        document.querySelectorAll('a[target="_blank"]').forEach(function (a) { a.removeAttribute('target'); });
+      }
     })();
 
     fetch('/downloads/companion-release.json').then(function (response) { return response.ok ? response.json() : null; }).then(function (release) {

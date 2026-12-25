@@ -161,6 +161,39 @@ const PRODUCTS = [
 export default function DesktopProductsPanel() {
   const { lang } = useLanguage();
   const isEn = lang === 'en';
+  const isLocalDesktop =
+    typeof window !== 'undefined' &&
+    process.env.NEXT_PUBLIC_JACKYUN_DESKTOP === '1' &&
+    (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost');
+
+  const openProductsShowcase = async (hash = '') => {
+    const targetPath = `/products.html${hash}`;
+    if (isLocalDesktop) {
+      try {
+        const res = await fetch('/__desktop/v1/windows', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'open',
+            id: 'win-products-showcase',
+            title: 'JackYun Products · 产品展示',
+            path: targetPath,
+            width: 1200,
+            height: 820,
+            alwaysOnTop: false,
+            visibleOnAllWorkspaces: false,
+            resizable: true,
+            decorations: true,
+          }),
+        });
+        if (res.ok) return;
+      } catch {}
+      window.location.assign(targetPath);
+      return;
+    }
+    const opened = window.open(targetPath, '_blank', 'noopener,noreferrer');
+    if (!opened) window.location.assign(targetPath);
+  };
 
   return (
     <div className="space-y-5">
@@ -182,19 +215,18 @@ export default function DesktopProductsPanel() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <a
-              href="/products.html"
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              onClick={() => void openProductsShowcase()}
               className="inline-flex items-center gap-1.5 rounded-full bg-[var(--foreground)] px-4 py-2 text-xs font-semibold text-[var(--background)] transition-opacity hover:opacity-90"
             >
               <span className="material-icons-round text-sm">open_in_new</span>
               <span>{isEn ? 'Open Full Products Page' : '打开完整产品展示页'}</span>
-            </a>
+            </button>
             <a
               href="https://github.com/YunfanShi/JackYun/releases/latest"
-              target="_blank"
-              rel="noopener noreferrer"
+              target={isLocalDesktop ? undefined : '_blank'}
+              rel={isLocalDesktop ? undefined : 'noopener noreferrer'}
               className="inline-flex items-center gap-1.5 rounded-full border border-[var(--card-border)] bg-[var(--background)]/60 px-4 py-2 text-xs font-medium text-[var(--foreground)] hover:border-[var(--foreground)]/30"
             >
               <span>GitHub Releases ↗</span>
@@ -240,8 +272,9 @@ export default function DesktopProductsPanel() {
               {item.external ? (
                 <a
                   href={item.primaryHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  download={item.primaryHref.endsWith('.zip') ? '' : undefined}
+                  target={isLocalDesktop || item.primaryHref.endsWith('.zip') ? undefined : '_blank'}
+                  rel={isLocalDesktop || item.primaryHref.endsWith('.zip') ? undefined : 'noopener noreferrer'}
                   className="inline-flex items-center gap-1 rounded-full bg-[var(--foreground)]/10 px-3.5 py-1.5 text-xs font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--foreground)]/18"
                 >
                   <span>{isEn ? item.primaryLabelEn : item.primaryLabelZh}</span>
@@ -256,14 +289,13 @@ export default function DesktopProductsPanel() {
                   <span aria-hidden="true">→</span>
                 </Link>
               )}
-              <a
-                href={`/products.html#${item.id === 'web-watch' ? 'pwa' : item.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() => void openProductsShowcase(`#${item.id === 'web-watch' ? 'pwa' : item.id}`)}
                 className="text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
               >
                 {isEn ? 'Details' : '详细介绍'} ↗
-              </a>
+              </button>
             </div>
           </article>
         ))}
