@@ -10,6 +10,11 @@
   let desktopFocus = null;
   let overlayHost = null;
   let desktopFocusOverlayHost = null;
+  let desktopFocusShadow = null;
+  let desktopFocusTickTimer = null;
+  let desktopFocusEndsAt = null;
+  let desktopFocusInitialSec = null;
+  let desktopFocusKeyHandler = null;
   let statusHost = null;
   let translateTimer = null;
   let contentObserver = null;
@@ -21,6 +26,37 @@
     if (!response?.ok) throw new Error(response?.error || 'SafeGuard operation failed');
     return response.result;
   });
+
+  function formatCountdown(totalSeconds) {
+    const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  }
+
+  function bumpInterceptCount(focusLabel) {
+    const key = `jy_focus_intercepts:${new Date().toISOString().slice(0, 10)}:${String(focusLabel || 'focus').slice(0, 48)}`;
+    try {
+      const next = Math.max(0, Number(sessionStorage.getItem(key) || 0)) + 1;
+      sessionStorage.setItem(key, String(next));
+      return next;
+    } catch {
+      return 1;
+    }
+  }
+
+  function computeEndsAt(focusState) {
+    if (typeof focusState?.endsAt === 'number' && focusState.endsAt > Date.now()) {
+      return focusState.endsAt;
+    }
+    if (typeof focusState?.remainingSec === 'number' && focusState.remainingSec > 0) {
+      const syncedAt = typeof focusState.syncedAt === 'number' ? focusState.syncedAt : Date.now();
+      return syncedAt + focusState.remainingSec * 1000;
+    }
+    return null;
+  }
 
   function pageStats() {
     const text = document.body?.innerText || document.documentElement?.innerText || '';
@@ -64,8 +100,11 @@
     statusHost = document.createElement('div');
     statusHost.id = 'jackyun-safeguard-status';
     const shadow = statusHost.attachShadow({ mode: 'closed' });
-    shadow.innerHTML = `<style>:host{all:initial;position:fixed;right:18px;bottom:18px;z-index:2147483646}div{max-width:340px;padding:12px 16px;border-radius:14px;background:#202124;color:#fff;font:500 13px/1.45 Arial,sans-serif;box-shadow:0 4px 18px #0005}</style><div></div>`;
-    shadow.querySelector('div').textContent = message;
+    shadow.innerHTML = `<style>
+      :host{all:initial;position:fixed;right:20px;bottom:20px;z-index:2147483646}
+      .toast{max-width:340px;padding:11px 15px;border-radius:10px;background:#111;border:1px solid rgba(255,255,255,.12);color:#e5e5e5;font:500 12.5px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+    </style><div class="toast"></div>`;
+    shadow.querySelector('.toast').textContent = message;
     (document.documentElement || document).appendChild(statusHost);
   }
 
@@ -119,15 +158,43 @@
     const shadow = overlayHost.attachShadow({ mode: 'closed' });
     shadow.innerHTML = `
       <style>
-        :host{all:initial;position:fixed;inset:0;z-index:2147483647;color-scheme:light}
-        *{box-sizing:border-box} .screen{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:#f8f9fa;color:#202124;font-family:Arial,"Noto Sans",sans-serif}
-        .bar{position:absolute;inset:0 0 auto;height:60px;display:flex;align-items:center;gap:12px;padding:0 24px;background:#fff;border-bottom:1px solid #e0e0e0;color:#5f6368;font-weight:600}
-        .logo{display:grid;width:28px;height:28px;place-items:center;border-radius:9px;background:#1a73e8;color:#fff}.card{width:min(560px,94vw);padding:42px;border-radius:28px;background:#fff;box-shadow:0 8px 32px #3c404326;text-align:center}
-        .shield{display:grid;width:72px;height:72px;margin:0 auto 22px;place-items:center;border-radius:50%;background:#fce8e6;color:#c5221f;font-size:34px}h1{margin:0 0 14px;font-size:28px}p{margin:0;color:#5f6368;line-height:1.55}.reason{margin:22px 0;padding:11px;border-radius:10px;background:#f1f3f4;font:13px/1.45 ui-monospace,monospace;overflow-wrap:anywhere}
-        .actions{display:grid;gap:10px;margin-top:20px}button{min-height:44px;padding:10px 18px;border:1px solid #dadce0;border-radius:22px;background:#fff;color:#1967d2;font-weight:700;cursor:pointer}button.primary{border-color:#0b57d0;background:#0b57d0;color:#fff}button:disabled{cursor:not-allowed;color:#9aa0a6;background:#f1f3f4}.hint{margin-top:14px;font-size:12px;color:#80868b}
+        :host{all:initial;position:fixed;inset:0;z-index:2147483647;color-scheme:dark}
+        *{box-sizing:border-box}
+        .screen{
+          position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+          padding:32px;background:#000;color:#fff;
+          font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC","Helvetica Neue",sans-serif;
+          -webkit-font-smoothing:antialiased;text-align:center;
+        }
+        .wrap{width:min(460px,92vw)}
+        .meta{font-size:12px;color:rgba(255,255,255,.42);margin-bottom:20px;font-family:ui-monospace,"SF Mono",Menlo,monospace}
+        h1{margin:0 0 14px;font-size:32px;font-weight:600;letter-spacing:-.03em;color:#fff}
+        p{margin:0;color:rgba(255,255,255,.55);line-height:1.65;font-size:14px}
+        .actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:34px}
+        button{
+          height:42px;padding:0 24px;border-radius:999px;border:1px solid rgba(255,255,255,.18);
+          background:transparent;color:rgba(255,255,255,.82);font-size:13.5px;font-weight:500;cursor:pointer;
+          transition:background .15s ease,color .15s ease,border-color .15s ease;
+        }
+        button:hover:not(:disabled){border-color:rgba(255,255,255,.45);color:#fff}
+        button.primary{border-color:#fff;background:#fff;color:#000;font-weight:600}
+        button.primary:hover:not(:disabled){background:#e5e5e5}
+        button:disabled{cursor:not-allowed;opacity:.3}
+        .hint{margin-top:20px;font-size:12px;color:rgba(255,255,255,.32)}
       </style>
-      <div class="screen"><div class="bar"><span class="logo">JY</span>JackYun Companion · English SafeGuard</div><main class="card"><div class="shield">🛡️</div><h1>先把页面变成英文</h1><p>此页面已暂停。请启动浏览器翻译或沉浸式翻译；Companion 会持续检查正文与字幕，通过后自动放行。</p><div class="reason"></div><div class="actions"><button class="primary" id="translate">开始强制翻译检查</button><button id="study">这是学习页面</button></div><p class="hint" id="study-hint"></p></main></div>`;
-    shadow.querySelector('.reason').textContent = `${hostname} · ${reason}`;
+      <div class="screen">
+        <main class="wrap">
+          <div class="meta" id="sg-meta"></div>
+          <h1>先将此页面切换为英文</h1>
+          <p>请开启浏览器翻译或沉浸式翻译，通过英文检测后自动放行。</p>
+          <div class="actions">
+            <button class="primary" id="translate">开始翻译检查</button>
+            <button id="study">这是学习页面</button>
+          </div>
+          <p class="hint" id="study-hint"></p>
+        </main>
+      </div>`;
+    shadow.querySelector('#sg-meta').textContent = `${hostname} · ${reason}`;
     const study = shadow.querySelector('#study');
     shadow.querySelector('#translate').disabled = !allowBypass;
     const refreshStudyEligibility = () => {
@@ -189,60 +256,272 @@
   }
 
   function removeDesktopFocusOverlay() {
+    clearInterval(desktopFocusTickTimer);
+    desktopFocusTickTimer = null;
+    if (desktopFocusKeyHandler) {
+      window.removeEventListener('keydown', desktopFocusKeyHandler, true);
+      desktopFocusKeyHandler = null;
+    }
     desktopFocusOverlayHost?.remove();
     desktopFocusOverlayHost = null;
+    desktopFocusShadow = null;
+    desktopFocusEndsAt = null;
+    desktopFocusInitialSec = null;
     if (!overlayHost) document.documentElement.style.removeProperty('overflow');
   }
 
+  function updateDesktopFocusClock() {
+    if (!desktopFocusShadow) return;
+    const clockEl = desktopFocusShadow.querySelector('#focus-clock');
+    const barEl = desktopFocusShadow.querySelector('#focus-bar-fill');
+    if (!clockEl) return;
+
+    if (desktopFocusEndsAt) {
+      const remSec = Math.max(0, Math.ceil((desktopFocusEndsAt - Date.now()) / 1000));
+      clockEl.textContent = formatCountdown(remSec);
+      if (barEl && desktopFocusInitialSec && desktopFocusInitialSec > 0) {
+        const pct = Math.max(0, Math.min(100, (remSec / desktopFocusInitialSec) * 100));
+        barEl.style.width = `${pct.toFixed(2)}%`;
+      }
+      if (remSec === 0) {
+        send({ type: 'DESKTOP_FOCUS_GET' }).then((latest) => {
+          if (latest) applyDesktopFocusGuard(latest);
+        }).catch(() => {});
+      }
+    } else {
+      clockEl.textContent = '专注中';
+      if (barEl) barEl.style.width = '100%';
+    }
+  }
+
   function showDesktopFocusOverlay(focusState, matchedRule) {
-    if (desktopFocusOverlayHost) return;
+    const nextEndsAt = computeEndsAt(focusState);
+    if (desktopFocusOverlayHost && desktopFocusShadow) {
+      if (nextEndsAt) desktopFocusEndsAt = nextEndsAt;
+      const missionEl = desktopFocusShadow.querySelector('#focus-mission');
+      if (missionEl) missionEl.textContent = focusState.label || '专注时段';
+      updateDesktopFocusClock();
+      return;
+    }
+
     removeOverlay();
+    desktopFocusEndsAt = nextEndsAt;
+    desktopFocusInitialSec = typeof focusState.totalSec === 'number' && focusState.totalSec > 0
+      ? focusState.totalSec
+      : (typeof focusState.remainingSec === 'number' && focusState.remainingSec > 0 ? Math.max(focusState.remainingSec, 2700) : 2700);
+
+    const interceptCount = bumpInterceptCount(focusState.label);
+    const isStrict = Boolean(focusState.strict);
+    const missionLabel = focusState.label || '专注时段';
+
     desktopFocusOverlayHost = document.createElement('div');
     desktopFocusOverlayHost.id = 'jackyun-desktop-focus-overlay';
     const shadow = desktopFocusOverlayHost.attachShadow({ mode: 'closed' });
-    const remainingText = typeof focusState.remainingSec === 'number' && focusState.remainingSec > 0
-      ? `剩余约 ${Math.max(1, Math.ceil(focusState.remainingSec / 60))} 分钟`
-      : '专注进行中';
+    desktopFocusShadow = shadow;
+
     shadow.innerHTML = `
       <style>
-        :host{all:initial;position:fixed;inset:0;z-index:2147483647;color-scheme:light}
+        :host{all:initial;position:fixed;inset:0;z-index:2147483647;color-scheme:dark}
         *{box-sizing:border-box}
-        .screen{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:#f8fafc;color:#0f172a;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif}
-        .bar{position:absolute;inset:0 0 auto;height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#fff;border-bottom:1px solid #e2e8f0;color:#475569;font-weight:600;font-size:14px}
-        .brand{display:flex;align-items:center;gap:10px}
-        .logo{display:grid;width:28px;height:28px;place-items:center;border-radius:9px;background:#0f172a;color:#fff;font-size:12px;font-weight:700}
-        .pill{padding:4px 10px;border-radius:999px;background:#ecfdf5;color:#047857;font-size:12px;font-weight:600}
-        .card{width:min(540px,94vw);padding:40px 36px;border-radius:26px;background:#fff;box-shadow:0 12px 36px rgba(15,23,42,.12);text-align:center}
-        .shield{display:grid;width:72px;height:72px;margin:0 auto 20px;place-items:center;border-radius:50%;background:#eff6ff;color:#1d4ed8;font-size:32px}
-        h1{margin:0 0 12px;font-size:26px}
-        p{margin:0;color:#475569;line-height:1.6;font-size:14px}
-        .reason{margin:20px 0;padding:12px 14px;border-radius:12px;background:#f1f5f9;font:13px/1.5 ui-monospace,monospace;color:#334155;overflow-wrap:anywhere}
-        .actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}
-        button{min-height:42px;padding:10px 18px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;color:#0f172a;font-weight:600;font-size:13px;cursor:pointer}
-        button.primary{border-color:#0f172a;background:#0f172a;color:#fff}
-        .hint{margin-top:14px;font-size:12px;color:#64748b}
+        @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+        .screen{
+          position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+          padding:40px 24px 64px;
+          background:#000000;
+          color:#ffffff;
+          font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC","Helvetica Neue",sans-serif;
+          -webkit-font-smoothing:antialiased;
+          animation:fadeIn .18s ease-out both;
+          user-select:none;-webkit-user-select:none;
+        }
+        .top-line{
+          position:fixed;inset:0 0 auto;height:2px;background:rgba(255,255,255,.07);
+        }
+        .top-fill{
+          height:100%;width:100%;background:#ff3b30;transition:width .9s linear;
+        }
+        .center{
+          display:flex;flex-direction:column;align-items:center;text-align:center;
+          max-width:680px;width:100%;
+        }
+        .mission{
+          display:inline-flex;align-items:center;gap:9px;
+          font-size:14px;font-weight:500;letter-spacing:.01em;color:rgba(255,255,255,.52);
+          margin-bottom:18px;
+        }
+        .dot{
+          width:7px;height:7px;border-radius:50%;background:#ff3b30;flex:none;
+        }
+        .clock{
+          font-size:clamp(84px, 16vw, 152px);
+          font-weight:300;
+          line-height:.96;
+          letter-spacing:-.05em;
+          font-variant-numeric:tabular-nums;
+          color:#ffffff;
+          margin:0;
+        }
+        .notice{
+          margin-top:26px;
+          font-size:15px;font-weight:400;letter-spacing:.01em;
+          color:rgba(255,255,255,.46);
+        }
+        .notice .count{
+          color:#ff453a;font-weight:600;
+        }
+        .notice .host{
+          color:rgba(255,255,255,.78);
+          font-family:ui-monospace,"SF Mono",Menlo,monospace;
+          font-size:13.5px;
+        }
+        .back-btn{
+          margin-top:44px;
+          height:44px;padding:0 36px;border-radius:999px;border:none;
+          background:#ffffff;color:#000000;
+          font-size:14px;font-weight:600;letter-spacing:.02em;cursor:pointer;
+          transition:opacity .15s ease,transform .12s ease;
+        }
+        .back-btn:hover{opacity:.88}
+        .back-btn:active{transform:scale(.98)}
+        .bottom{
+          position:fixed;inset:auto 32px 24px;
+          display:flex;align-items:center;justify-content:space-between;gap:16px;
+          font-size:12px;color:rgba(255,255,255,.24);
+        }
+        .bottom-right{
+          display:flex;align-items:center;gap:18px;
+        }
+        .text-btn{
+          position:relative;padding:4px 0;border:none;background:transparent;
+          color:rgba(255,255,255,.28);font-size:12px;font-weight:400;cursor:pointer;
+          transition:color .15s ease;
+        }
+        .text-btn:hover{color:rgba(255,255,255,.68)}
+        .hold-line{
+          position:absolute;left:0;right:auto;bottom:0;height:1px;width:0%;
+          background:#ffffff;pointer-events:none;
+        }
+        @media (max-width: 540px){
+          .bottom{inset:auto 20px 20px;flex-direction:column;gap:8px}
+        }
       </style>
-      <div class="screen"><div class="bar"><div class="brand"><span class="logo">JY</span><span>JackYun Desktop · 专注网页拦截</span></div><span class="pill" id="focus-remaining"></span></div><main class="card"><div class="shield">🎯</div><h1>当前处于桌面端专注管控</h1><p id="focus-desc"></p><div class="reason" id="focus-rule"></div><div class="actions"><button class="primary" id="go-back">返回上一页</button><button id="add-edu-allow" hidden>加入学习白名单</button></div><p class="hint">由 JackYun Desktop 与 Companion 插件本地联动拦截，专注结束后自动恢复访问。</p></main></div>`;
-    shadow.querySelector('#focus-remaining').textContent = remainingText;
-    shadow.querySelector('#focus-desc').textContent = `正在执行「${focusState.label || '专注时段'}」，已为你拦截易分心网页，保持心流。`;
-    shadow.querySelector('#focus-rule').textContent = `${hostname} · 命中规则：${matchedRule.label || matchedRule.pattern}`;
-    shadow.querySelector('#go-back').addEventListener('click', () => {
+      <div class="screen" role="dialog" aria-modal="true" aria-label="专注管控">
+        <div class="top-line"><div class="top-fill" id="focus-bar-fill"></div></div>
+        <main class="center">
+          <div class="mission"><span class="dot"></span><span id="focus-mission"></span></div>
+          <div class="clock" id="focus-clock">--:--</div>
+          <div class="notice" id="focus-notice"></div>
+          <button class="back-btn" id="go-back">返回专注</button>
+        </main>
+        <div class="bottom">
+          <span>JackYun</span>
+          <div class="bottom-right">
+            <button class="text-btn" id="open-focus-center">专注中心</button>
+            <button class="text-btn" id="add-edu-allow" hidden>
+              <span id="hold-label">长按 2 秒放行此站</span>
+              <span class="hold-line" id="hold-fill"></span>
+            </button>
+          </div>
+        </div>
+      </div>`;
+
+    shadow.querySelector('#focus-mission').textContent = missionLabel;
+    const noticeEl = shadow.querySelector('#focus-notice');
+    if (interceptCount > 1) {
+      const countSpan = document.createElement('span');
+      countSpan.className = 'count';
+      countSpan.textContent = `第 ${interceptCount} 次分心`;
+      const sep = document.createTextNode(' · 已拦截 ');
+      const hostSpan = document.createElement('span');
+      hostSpan.className = 'host';
+      hostSpan.textContent = hostname;
+      noticeEl.append(countSpan, sep, hostSpan);
+    } else {
+      const pre = document.createTextNode('已拦截 ');
+      const hostSpan = document.createElement('span');
+      hostSpan.className = 'host';
+      hostSpan.textContent = hostname;
+      noticeEl.append(pre, hostSpan);
+    }
+
+    const leaveDistraction = () => {
       if (history.length > 1) history.back();
       else window.close();
+    };
+    shadow.querySelector('#go-back').addEventListener('click', leaveDistraction);
+    shadow.querySelector('#open-focus-center').addEventListener('click', () => {
+      send({ type: 'OPEN_DESKTOP_APP', payload: { mode: 'main', path: '/focus' } }).catch(() => {});
     });
+
+    desktopFocusKeyHandler = (e) => {
+      if (e.key === 'Escape' || e.key === 'Enter') {
+        e.preventDefault();
+        leaveDistraction();
+      }
+    };
+    window.addEventListener('keydown', desktopFocusKeyHandler, true);
+
     const allowBtn = shadow.querySelector('#add-edu-allow');
-    if (!focusState.strict) {
+    const holdFill = shadow.querySelector('#hold-fill');
+    const holdLabel = shadow.querySelector('#hold-label');
+    if (!isStrict) {
       allowBtn.hidden = false;
-      allowBtn.addEventListener('click', async () => {
-        try {
+      const HOLD_MS = 2000;
+      let holdStart = 0;
+      let holdRaf = 0;
+      let holdDone = false;
+
+      const cancelHold = () => {
+        if (holdDone) return;
+        holdStart = 0;
+        if (holdRaf) cancelAnimationFrame(holdRaf);
+        holdRaf = 0;
+        holdFill.style.width = '0%';
+        holdLabel.textContent = '长按 2 秒放行此站';
+      };
+
+      const stepHold = () => {
+        if (!holdStart || holdDone) return;
+        const elapsed = Date.now() - holdStart;
+        const pct = Math.min(100, (elapsed / HOLD_MS) * 100);
+        holdFill.style.width = `${pct.toFixed(1)}%`;
+        const remain = Math.max(0.1, (HOLD_MS - elapsed) / 1000).toFixed(1);
+        holdLabel.textContent = pct >= 100 ? '已放行' : `继续按住 ${remain}s`;
+        if (elapsed >= HOLD_MS) {
+          holdDone = true;
           const nextHosts = [...new Set([...(config.customEducationHosts || []), hostname])];
-          config = await send({ type: 'SAFEGUARD_SAVE_CONFIG', payload: { customEducationHosts: nextHosts } });
-          removeDesktopFocusOverlay();
-        } catch {}
+          send({ type: 'SAFEGUARD_SAVE_CONFIG', payload: { customEducationHosts: nextHosts } })
+            .then((saved) => {
+              config = saved;
+              removeDesktopFocusOverlay();
+              showStatus(`已将 ${hostname} 加入学习白名单`);
+              setTimeout(removeStatus, 4000);
+            })
+            .catch(() => {
+              holdDone = false;
+              cancelHold();
+            });
+          return;
+        }
+        holdRaf = requestAnimationFrame(stepHold);
+      };
+
+      allowBtn.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || holdDone) return;
+        holdStart = Date.now();
+        holdRaf = requestAnimationFrame(stepHold);
       });
+      allowBtn.addEventListener('pointerup', cancelHold);
+      allowBtn.addEventListener('pointerleave', cancelHold);
+      allowBtn.addEventListener('pointercancel', cancelHold);
+      allowBtn.addEventListener('blur', cancelHold);
     }
+
     (document.documentElement || document).appendChild(desktopFocusOverlayHost);
     document.documentElement.style.setProperty('overflow', 'hidden', 'important');
+    updateDesktopFocusClock();
+    desktopFocusTickTimer = setInterval(updateDesktopFocusClock, 1000);
+
     send({
       type: 'DESKTOP_FOCUS_LOG_BLOCK',
       payload: { url: location.href, title: document.title || '', ruleLabel: matchedRule.label || matchedRule.pattern },

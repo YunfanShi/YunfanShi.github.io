@@ -1471,6 +1471,50 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     if (message.type === 'CUE_QUIZ_PULL') return pullCueQuizFromDesktop(sender.tab?.id);
     if (message.type === 'CUE_QUIZ_COMMAND') return sendCueQuizCommandToDesktop(message.payload || {}, sender.tab?.id);
+    if (message.type === 'STUDY_CONTEXT_FETCH') {
+      const res = await fetch(`${DESKTOP_LOCAL_BASE}/companion/study-context`, {
+        headers: { 'X-JackYun-Companion': '1' },
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+      if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      return data;
+    }
+    if (message.type === 'STUDY_CAPTURE') {
+      const res = await fetch(`${DESKTOP_LOCAL_BASE}/companion/capture`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-JackYun-Companion': '1' },
+        body: JSON.stringify(message.payload || {}),
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+      if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      return data;
+    }
+    if (message.type === 'CUE_DIRECT_RATE') {
+      const res = await fetch(`${DESKTOP_LOCAL_BASE}/companion/cue-direct-rate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-JackYun-Companion': '1' },
+        body: JSON.stringify(message.payload || {}),
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+      if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      return data;
+    }
+    if (message.type === 'STUDY_OPEN_APP') {
+      const res = await fetch(`${DESKTOP_LOCAL_BASE}/companion/open-app`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-JackYun-Companion': '1' },
+        body: JSON.stringify(message.payload || { mode: 'main', path: '/schedule' }),
+      });
+      return res.json().catch(() => ({ ok: res.ok }));
+    }
+    if (message.type === 'STUDY_FOCUS_ACTION') {
+      const res = await fetch(`${DESKTOP_LOCAL_BASE}/companion/focus-action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-JackYun-Companion': '1' },
+        body: JSON.stringify(message.payload || {}),
+      });
+      return res.json().catch(() => ({ ok: res.ok }));
+    }
     if (message.type === 'WEB_AI_PULL') return pullWebAiJobsFromDesktop();
     if (message.type === 'BETA_AI_LOGS') { const stored = await local.get(['betaAiLogs']); return stored.betaAiLogs || []; }
     if (message.type === 'VPN_GET_STATE') return getVpnDiagnosticsState();
@@ -1491,13 +1535,15 @@ let cueQuizPullInFlight = false;
 
 async function deliverCueQuizToChatGpt(job, preferredTabId) {
   let targetTab = null;
-  if (job.mode !== 'new') {
+  if (job.mode !== 'force-new') {
     const tabs = await chrome.tabs.query({ url: ['https://chatgpt.com/*'] });
-    if (tabs.length) {
+    const readyTabs = tabs.filter((t) => t.status === 'complete' && !/^\s*chatgpt\.com\s*$/i.test(String(t.title || '')));
+    const pool = readyTabs.length ? readyTabs : tabs;
+    if (pool.length) {
       targetTab =
-        (Number.isInteger(preferredTabId) ? tabs.find((t) => t.id === preferredTabId) : null) ||
-        tabs.find((t) => t.active && t.lastAccessed) ||
-        tabs.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0];
+        (Number.isInteger(preferredTabId) ? pool.find((t) => t.id === preferredTabId) : null) ||
+        pool.find((t) => t.active && t.lastAccessed) ||
+        pool.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0];
     }
   }
   if (!targetTab) {

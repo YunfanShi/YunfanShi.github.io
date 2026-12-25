@@ -664,9 +664,15 @@
     if (message.type === 'CUE_QUIZ_INJECT' && host === 'chatgpt.com') {
       (async () => {
         const job = message.job || {};
-        const idxLabel = `${(Number(job.index) || 0) + 1}/${Math.max(1, Number(job.total) || 1)}`;
+        const isBatchJob = job.sessionMode === 'ai-batch' && Array.isArray(job.batchItems) && job.batchItems.length > 0;
+        const idxLabel = isBatchJob
+          ? `本批 ${job.batchItems.length} 题`
+          : `${(Number(job.index) || 0) + 1}/${Math.max(1, Number(job.total) || 1)}`;
         // Immediately raise anti-spoiler curtain BEFORE touching the composer so the user never sees the hidden answer
-        showCuePrivacyCurtain(`正在将第 ${idxLabel} 题发给 ChatGPT 拆解讲解…`, '已遮挡内部参考答案与得分点，等 ChatGPT 给出题意拆解后自动显示');
+        showCuePrivacyCurtain(
+          isBatchJob ? `正在向 ChatGPT 投喂 ${idxLabel}（AI 主导模式）…` : `正在将第 ${idxLabel} 题发给 ChatGPT…`,
+          '已遮挡内部参考答案与得分点，等 ChatGPT 发起提问后自动显示',
+        );
         lastFilledPromptNorm = normalizeCompareText(job.promptText || '');
         const baselineResponses = assistantResponses();
         const baselineCount = baselineResponses.length;
@@ -702,7 +708,12 @@
           index: Number(job.index) || 0,
           total: Number(job.total) || 0,
           cardPrompt: job.cardPrompt || '',
-        }, `已发送第 ${idxLabel} 题，等待 ChatGPT 提问…`);
+          sessionMode: job.sessionMode === 'ai-batch' ? 'ai-batch' : 'single',
+          aiStyle: job.aiStyle || 'batch-qa',
+          batchItems: Array.isArray(job.batchItems) ? job.batchItems : [],
+          remainingCount: Number(job.remainingCount) || 0,
+          updatedAt: Date.now(),
+        }, isBatchJob ? `已投喂 ${idxLabel}，开始对话复习吧` : `已发送第 ${idxLabel} 题，等待 ChatGPT 提问…`);
         sendResponse({ ok: true, submittedBy });
         // Mask the spoiler user bubble and wait until ChatGPT finishes asking the question before lifting the curtain
         void waitForChatGptQuestionThenReveal(baselineCount, idxLabel);
@@ -767,7 +778,13 @@
 
   function maskSpoilerMessagesInChatGpt() {
     if (host !== 'chatgpt.com') return;
-    const isSpoilerText = (raw) => raw.includes('【JackYun CUE') || raw.includes('--- 内部判分依据');
+    const isSpoilerText = (raw) =>
+      raw.includes('【JackYun CUE')
+      || raw.includes('【JackYun AI 主导')
+      || raw.includes('--- 内部判分依据')
+      || raw.includes('--- 内部参考答案')
+      || raw.includes('--- 本批 CUE 题库')
+      || raw.includes('参考答案（保密）');
     const isUnsafeContainer = (el) => {
       if (!el || !(el instanceof Element)) return true;
       if (el.matches('body, html, main, [data-app-shell-main-pane], [data-app-shell-frame], [data-thread-user-message-navigation-content], [data-mcp-app-scroll-host], [data-request-input-activity-root], [data-composer-body], [data-thread-scroll-footer], #jackyun-chatgpt-cue-hud, #jackyun-cue-curtain, #jackyun-ai-automation-overlay')) {
@@ -943,27 +960,34 @@
         sawNewAssistant = true;
         const latest = newResponses.at(-1) || responses.at(-1);
         const curText = cleanElementText(latest);
+        const targetLabel = /^\d+$/.test(String(idxLabel)) ? `第 ${idxLabel} 题` : String(idxLabel);
         const busy = generationBusy();
-        if (curText.length >= 6 && !busy) {
-          stableCount = curText === lastText ? stableCount + 1 : 0;
-          lastText = curText;
-          if (stableCount >= 1) {
-            maskSpoilerMessagesInChatGpt();
-            hideCuePrivacyCurtain();
-            setCueHudToast(`第 ${idxLabel} 题已由 ChatGPT 拆解，可以开始作答`);
-            latest?.scrollIntoView?.({ behavior: 'smooth', block: 'end' });
-            return;
+        if (curText.length >= 6) {
+          // Once ChatGPT starts streaming its reply, mask the spoiler prompt and lift the curtain immediately
+          // so the user watches the questions stream live instead of staring at a blank spinner.
+          maskSpoilerMessagesInChatGpt();
+          hideCuePrivacyCurtain();
+          if (!busy) {
+            stableCount = curText === lastText ? stableCount + 1 : 0;
+            lastText = curText;
+            if (stableCount >= 1) {
+              setCueHudToast(`${targetLabel}已由 ChatGPT 拆解，可以开始作答`);
+              latest?.scrollIntoView?.({ behavior: 'smooth', block: 'end' });
+              return;
+            }
           }
         } else if (curText.length > 0) {
-          showCuePrivacyCurtain(`ChatGPT 正在拆解第 ${idxLabel} 题…`, '内部参考答案已隐藏，拆解完成后立即显示');
+          maskSpoilerMessagesInChatGpt();
+          showCuePrivacyCurtain(`ChatGPT 正在准备${targetLabel}…`, '内部参考答案已隐藏，出题开始后立即显示');
         }
       }
       await new Promise((r) => setTimeout(r, sawNewAssistant ? 450 : 350));
     }
     if (token === cueCurtainWatchToken) {
+      const targetLabel = /^\d+$/.test(String(idxLabel)) ? `第 ${idxLabel} 题` : String(idxLabel);
       maskSpoilerMessagesInChatGpt();
       hideCuePrivacyCurtain();
-      setCueHudToast(`第 ${idxLabel} 题已发送`);
+      setCueHudToast(`${targetLabel}已发送`);
     }
   }
 
@@ -993,6 +1017,9 @@
   }
 
   function setCueHudToast(msg) {
+    if (msg) {
+      try { window.dispatchEvent(new CustomEvent('jy-cue-toast', { detail: { msg } })); } catch { /* ignore */ }
+    }
     if (!cueHudShadow) return;
     const el = cueHudShadow.querySelector('.toast');
     if (!el) return;
@@ -1021,7 +1048,7 @@
   }
 
   function sendCueHudCommand(payload, toastText, expectNextQuestion = false) {
-    if (cueHudBusy) return;
+    if (expectNextQuestion && cueHudBusy) return;
     if (expectNextQuestion) {
       setCueHudBusy(true);
       const isSendCurrent = payload?.type === 'send-current';
@@ -1172,6 +1199,32 @@
         .wrap.dark .btn.send-cur { background: rgba(59, 130, 246, 0.2); border-color: rgba(59, 130, 246, 0.4); color: #93c5fd; }
         .wrap.dark .btn.upgrade-pts-btn { background: rgba(139, 92, 246, 0.22); border-color: rgba(167, 139, 250, 0.42); color: #ddd6fe; }
         .wrap.dark .toast { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.32); }
+        .batch-mode-pane { display: none; flex-direction: column; gap: 7px; }
+        .wrap.batch-mode .single-mode-pane { display: none; }
+        .wrap.batch-mode .batch-mode-pane { display: flex; }
+        .batch-slots { display: flex; flex-wrap: wrap; gap: 4px; }
+        .slot-pill { font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 7px; border: 1px solid rgba(15, 23, 42, 0.12); background: rgba(15, 23, 42, 0.04); color: #475569; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .slot-pill.g4 { border-color: rgba(14, 165, 233, 0.45); background: rgba(14, 165, 233, 0.14); color: #0369a1; }
+        .slot-pill.g3 { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.14); color: #047857; }
+        .slot-pill.g2 { border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.15); color: #b45309; }
+        .slot-pill.g1 { border-color: rgba(244, 63, 94, 0.45); background: rgba(244, 63, 94, 0.14); color: #be123c; }
+        .wrap.dark .slot-pill { border-color: rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.06); color: #cbd5e1; }
+        .wrap.dark .slot-pill.g4 { border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
+        .wrap.dark .slot-pill.g3 { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+        .wrap.dark .slot-pill.g2 { border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+        .wrap.dark .slot-pill.g1 { border-color: rgba(244, 63, 94, 0.45); background: rgba(244, 63, 94, 0.16); color: #fda4af; }
+        .batch-sync-bar { display: none; flex-direction: column; gap: 6px; padding: 8px; border-radius: 10px; border: 1px solid rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.09); }
+        .batch-sync-bar.show { display: flex; }
+        .batch-sync-title { font-size: 11px; font-weight: 700; color: #047857; }
+        .wrap.dark .batch-sync-title { color: #6ee7b7; }
+        .batch-sync-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+        .sync-tag { font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 7px; border: 1px solid currentColor; cursor: pointer; background: transparent; }
+        .sync-tag.g4 { color: #0284c7; } .sync-tag.g3 { color: #059669; } .sync-tag.g2 { color: #d97706; } .sync-tag.g1 { color: #e11d48; } .sync-tag.g0 { color: #94a3b8; text-decoration: line-through; }
+        .wrap.dark .sync-tag.g4 { color: #7dd3fc; } .wrap.dark .sync-tag.g3 { color: #6ee7b7; } .wrap.dark .sync-tag.g2 { color: #fcd34d; } .wrap.dark .sync-tag.g1 { color: #fda4af; }
+        .batch-sync-actions { display: grid; grid-template-columns: 1fr auto; gap: 5px; }
+        .batch-nav-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 5px; }
+        .btn.next-batch-btn.ready { background: #10b981; border-color: #059669; color: #ffffff; }
+        .wrap.dark .btn.next-batch-btn.ready { background: #10b981; border-color: #34d399; color: #052e16; }
       </style>
       <section class="wrap" role="region" aria-label="JackYun CUE 联动">
         <header class="hdr" title="点击折叠或展开">
@@ -1183,30 +1236,51 @@
         </header>
         <div class="body">
           <div class="sub"></div>
-          <div class="prompt-box"></div>
-          <div class="grid4">
-            <button type="button" class="btn r1" data-rate="unclear" data-grade="1">忘了</button>
-            <button type="button" class="btn r2" data-rate="partial" data-grade="2">模糊</button>
-            <button type="button" class="btn r3" data-rate="stable" data-grade="3">想起</button>
-            <button type="button" class="btn r4" data-rate="stable" data-grade="4">秒过</button>
+          <div class="single-mode-pane">
+            <div class="prompt-box"></div>
+            <div class="grid4" style="margin-top:6px;">
+              <button type="button" class="btn r1" data-rate="unclear" data-grade="1">忘了</button>
+              <button type="button" class="btn r2" data-rate="partial" data-grade="2">模糊</button>
+              <button type="button" class="btn r3" data-rate="stable" data-grade="3">想起</button>
+              <button type="button" class="btn r4" data-rate="stable" data-grade="4">秒过</button>
+            </div>
+            <div class="confirm-row" style="margin-top:6px;">
+              <button type="button" class="btn confirm-send-btn"></button>
+              <button type="button" class="btn confirm-only-btn">仅记录</button>
+            </div>
+            <div class="nav-row" style="margin-top:6px;">
+              <button type="button" class="btn" data-nav="prev" title="切换到上一题（不自动发题）">←</button>
+              <button type="button" class="btn" data-nav="skip" title="本轮稍后跳过（不自动发题）">跳过</button>
+              <button type="button" class="btn" data-nav="next" title="切换到下一题（不自动发题）">→</button>
+              <button type="button" class="btn send-cur" data-send-current="1">发本题给 AI</button>
+            </div>
+            <div class="chips" style="margin-top:6px;">
+              <button type="button" class="btn chip" data-followup="grade">实质批改</button>
+              <button type="button" class="btn chip" data-followup="example">通俗例子</button>
+              <button type="button" class="btn chip" data-followup="pitfall">易错点</button>
+            </div>
+            <div class="upgrade-row" style="margin-top:6px;">
+              <button type="button" class="btn upgrade-pts-btn"></button>
+            </div>
           </div>
-          <div class="confirm-row">
-            <button type="button" class="btn confirm-send-btn"></button>
-            <button type="button" class="btn confirm-only-btn">仅记录</button>
-          </div>
-          <div class="nav-row">
-            <button type="button" class="btn" data-nav="prev" title="切换到上一题（不自动发题）">←</button>
-            <button type="button" class="btn" data-nav="skip" title="本轮稍后跳过（不自动发题）">跳过</button>
-            <button type="button" class="btn" data-nav="next" title="切换到下一题（不自动发题）">→</button>
-            <button type="button" class="btn send-cur" data-send-current="1">发本题给 AI</button>
-          </div>
-          <div class="chips">
-            <button type="button" class="btn chip" data-followup="grade">实质批改</button>
-            <button type="button" class="btn chip" data-followup="example">通俗例子</button>
-            <button type="button" class="btn chip" data-followup="pitfall">易错点</button>
-          </div>
-          <div class="upgrade-row">
-            <button type="button" class="btn upgrade-pts-btn"></button>
+          <div class="batch-mode-pane">
+            <div class="batch-slots"></div>
+            <div class="batch-sync-bar">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                <div class="batch-sync-title"></div>
+                <button type="button" class="btn batch-delay-btn" style="padding:2px 6px;font-size:10px;white-space:nowrap;" title="切换自动同步倒计时（8秒 / 15秒 / 手动确认）">8s自动</button>
+              </div>
+              <div class="batch-sync-tags"></div>
+              <div class="batch-sync-actions">
+                <button type="button" class="btn confirm-send-btn batch-commit-btn">立即同步到 JackYun</button>
+                <button type="button" class="btn batch-cancel-btn">取消</button>
+              </div>
+            </div>
+            <div class="batch-nav-row" style="grid-template-columns: 1.2fr 0.9fr 0.8fr;">
+              <button type="button" class="btn next-batch-btn">推送下一批</button>
+              <button type="button" class="btn batch-continue-btn">继续下一波</button>
+              <button type="button" class="btn batch-rescan-btn" title="重新扫描最新回复的评分；若 AI 漏写标签则催促补发">扫评分</button>
+            </div>
           </div>
           <div class="toast" role="status"></div>
         </div>
@@ -1293,7 +1367,7 @@
       );
     });
     const followups = {
-      grade: '请先按【学科考纲真实标准】实质评判我刚才的作答/语音口述（不要因为原卡得分点写得水就放水，也不要因为换了同义说法就判错），逐条指出答对、部分答对和漏掉的逻辑，并明确区分我是「独立答对」还是「经提示后才答对」（提示后才答出则最高建议「模糊(2)」）。末尾请务必附上：\n【建议自评】忘了(1) / 模糊(2) / 想起(3) / 秒过(4)\n若发现原卡得分点太简略或有遗漏，请再附：\n【建议升级得分点】\n- 精炼采分点1\n- 精炼采分点2',
+      grade: '请重实质、不吹毛求疵地批改我刚才的口述作答：只要核心思路与主要步骤对了，允许口语化或略去次要细节，应果断给「想起(3)」或「秒过(4)」并顺手补充 1–2 句规范表述；仅当核心机制说错、漏了最关键一步或我主动要过提示才给「模糊(2)」，完全不会或答偏才给「忘了(1)」。末尾请附上：\n【建议自评】忘了(1) / 模糊(2) / 想起(3) / 秒过(4)',
       example: '这道题还是有点抽象，请举一个最直观的具体算式或生活类比（不要太长），帮我瞬间理解它在问什么。',
       pitfall: '请告诉我考场遇到这道 CUE 时最容易踩的 1–2 个坑，以及怎么一眼识别该用这个方法。',
     };
@@ -1317,12 +1391,451 @@
         false,
       );
     });
+    cueHudShadow.querySelector('.batch-commit-btn')?.addEventListener('click', () => {
+      commitBatchSyncDraft();
+    });
+    cueHudShadow.querySelector('.batch-cancel-btn')?.addEventListener('click', () => {
+      clearBatchSyncDraft();
+      setCueHudToast('已取消本轮自动同步');
+    });
+    cueHudShadow.querySelector('.batch-delay-btn')?.addEventListener('click', () => {
+      const choices = [8, 15, 0]; // 8s, 15s, 0 = manual only
+      const curIdx = choices.indexOf(cueHudSyncDelaySec);
+      cueHudSyncDelaySec = choices[(curIdx + 1) % choices.length];
+      try { localStorage.setItem('jackyun_cue_sync_delay_v1', String(cueHudSyncDelaySec)); } catch { /* ignore */ }
+      if (cueHudBatchDraft) {
+        if (cueHudBatchTimer) { window.clearInterval(cueHudBatchTimer); cueHudBatchTimer = null; }
+        if (cueHudSyncDelaySec === 0) {
+          cueHudBatchDraft.paused = true;
+          cueHudBatchDraft.countdown = 0;
+        } else {
+          cueHudBatchDraft.paused = false;
+          cueHudBatchDraft.countdown = cueHudSyncDelaySec;
+          startBatchCountdownTimer();
+        }
+        renderBatchHud();
+      }
+      setCueHudToast(cueHudSyncDelaySec === 0 ? '已切换为：手动点击确认后再同步' : `已切换为：${cueHudSyncDelaySec} 秒后自动同步`);
+    });
+    cueHudShadow.querySelector('.next-batch-btn')?.addEventListener('click', () => {
+      clearBatchSyncDraft();
+      sendCueHudCommand(
+        { type: 'request-next-batch', aiStyle: cueHudState?.aiStyle || 'batch-qa' },
+        '正在向 JackYun 请求下一批 CUE…',
+        true,
+      );
+    });
+    cueHudShadow.querySelector('.batch-continue-btn')?.addEventListener('click', () => {
+      void quickSendInChatGpt('好的，请继续抛出本批剩下的题目（如果本批都考完了，直接告诉我即可）。');
+      setCueHudToast('已催促 ChatGPT 继续本批提问');
+    });
+    cueHudShadow.querySelector('.batch-rescan-btn')?.addEventListener('click', () => {
+      cueHudLastScannedReply = '';
+      cueHudLastSyncedBatchSig = '';
+      const found = scanChatGptCueFeedback(true);
+      if (!found) {
+        void quickSendInChatGpt('请补发一行本批最终评分同步标签，格式严格为：[[JY: #1=3, #2=4, ...]]');
+        setCueHudToast('未检测到标签，已让 ChatGPT 补发 [[JY: ...]]');
+      }
+    });
     (document.documentElement || document.body).appendChild(cueHudHost);
   }
 
   let cueHudSuggestedGrade = 0;
   let cueHudUpgradedPoints = [];
   let cueHudLastScannedReply = '';
+  let cueHudBatchDraft = null; // { sig, items: [{ slot, cueId, grade }], countdown, paused }
+  let cueHudBatchTimer = null;
+  let cueHudLastSyncedBatchSig = '';
+  let cueHudSyncDelaySec = (() => {
+    try {
+      const saved = Number(localStorage.getItem('jackyun_cue_sync_delay_v2'));
+      if (saved === 0 || saved === 12 || saved === 20) return saved;
+    } catch { /* ignore */ }
+    return 12;
+  })();
+
+  function startBatchCountdownTimer() {
+    if (cueHudBatchTimer) { window.clearInterval(cueHudBatchTimer); cueHudBatchTimer = null; }
+    if (!cueHudBatchDraft || cueHudBatchDraft.paused || cueHudSyncDelaySec <= 0) return;
+    cueHudBatchTimer = window.setInterval(() => {
+      if (!cueHudBatchDraft || cueHudBatchDraft.paused) {
+        if (cueHudBatchTimer) { window.clearInterval(cueHudBatchTimer); cueHudBatchTimer = null; }
+        return;
+      }
+      cueHudBatchDraft.countdown -= 1;
+      if (cueHudBatchDraft.countdown <= 0) {
+        commitBatchSyncDraft();
+      } else {
+        renderBatchHud();
+      }
+    }, 1000);
+  }
+
+  const GRADE_LABELS = { 1: '忘了', 2: '模糊', 3: '想起', 4: '秒过', 0: '跳过' };
+
+  function clearBatchSyncDraft() {
+    if (cueHudBatchTimer) {
+      window.clearInterval(cueHudBatchTimer);
+      cueHudBatchTimer = null;
+    }
+    cueHudBatchDraft = null;
+    renderBatchHud();
+  }
+
+  function commitBatchSyncDraft() {
+    if (!cueHudBatchDraft) return;
+    const valid = cueHudBatchDraft.items
+      .filter((it) => it.grade >= 1 && it.grade <= 4)
+      .map((it) => ({
+        cueId: it.cueId,
+        grade: it.grade,
+        status: it.grade === 1 ? 'unclear' : it.grade === 2 ? 'partial' : 'stable',
+        ...(it.note ? { note: it.note } : {}),
+        ...(Array.isArray(it.hitPoints) && it.hitPoints.length ? { hitPoints: it.hitPoints } : {}),
+        ...(Array.isArray(it.missedPoints) && it.missedPoints.length ? { missedPoints: it.missedPoints } : {}),
+      }));
+    const sig = cueHudBatchDraft.sig;
+    cueHudLastSyncedBatchSig = sig;
+    const isStandalone = Boolean(cueHudState?.isStandalone);
+    clearBatchSyncDraft();
+    if (!valid.length) return;
+    // Optimistically update local batchItems so pills & marking-point checklist reflect synced grades immediately
+    if (cueHudState && Array.isArray(cueHudState.batchItems)) {
+      const rm = new Map(valid.map((v) => [v.cueId, v]));
+      cueHudState = {
+        ...cueHudState,
+        batchItems: cueHudState.batchItems.map((it) => {
+          const matched = rm.get(it.cueId);
+          if (!matched) return it;
+          const totalPts = Array.isArray(it.markingPoints) ? it.markingPoints.length : 0;
+          const defaultAllHit = totalPts > 0 && matched.grade === 4 && !matched.hitPoints && !matched.missedPoints
+            ? Array.from({ length: totalPts }, (_, idx) => idx + 1)
+            : undefined;
+          return {
+            ...it,
+            ratedGrade: matched.grade,
+            ...(matched.hitPoints ? { hitPoints: matched.hitPoints } : defaultAllHit ? { hitPoints: defaultAllHit } : {}),
+            ...(matched.missedPoints ? { missedPoints: matched.missedPoints } : defaultAllHit ? { missedPoints: [] } : {}),
+          };
+        }),
+      };
+      renderBatchHud();
+    }
+    if (isStandalone) {
+      chrome.runtime.sendMessage({ type: 'CUE_DIRECT_RATE', payload: { ratings: valid } })
+        .then(() => {
+          setCueHudToast(`✓ 已直接写入 ${valid.length} 题评分与错因到 JackYun SQLite`);
+          broadcastCueStateToWorkspace();
+        })
+        .catch(() => setCueHudToast('写入失败，请确认 JackYun Desktop 正在运行'));
+      return;
+    }
+    sendCueHudCommand(
+      { type: 'batch-rate', ratings: valid },
+      `✓ 已同步 ${valid.length} 题评分到 JackYun`,
+      false,
+    );
+  }
+
+  function syncFloatingHudOverlap() {
+    if (!cueHudHost) return;
+    // Always hide legacy floating HUD on chatgpt.com (replaced by the docked JackYun Platform workspace)
+    cueHudHost.style.display = host === 'chatgpt.com' ? 'none' : '';
+  }
+
+  function broadcastCueStateToWorkspace() {
+    syncFloatingHudOverlap();
+    try {
+      window.dispatchEvent(new CustomEvent('jy-cue-state-sync', {
+        detail: {
+          state: cueHudState,
+          draft: cueHudBatchDraft ? { ...cueHudBatchDraft, items: cueHudBatchDraft.items.map((x) => ({ ...x })) } : null,
+          syncDelaySec: cueHudSyncDelaySec,
+        },
+      }));
+    } catch { /* ignore */ }
+  }
+
+  if (host === 'chatgpt.com') {
+    window.addEventListener('jy-workspace-toggle', () => {
+      syncFloatingHudOverlap();
+      broadcastCueStateToWorkspace();
+    });
+    window.addEventListener('jy-cue-action', (ev) => {
+      const d = ev?.detail || {};
+      if (d.action === 'commit') commitBatchSyncDraft();
+      else if (d.action === 'cancel') { clearBatchSyncDraft(); setCueHudToast('已取消本轮自动同步'); }
+      else if (d.action === 'cycle-delay') {
+        const choices = [12, 20, 0];
+        const curIdx = choices.indexOf(cueHudSyncDelaySec);
+        cueHudSyncDelaySec = choices[(curIdx + 1) % choices.length];
+        try { localStorage.setItem('jackyun_cue_sync_delay_v2', String(cueHudSyncDelaySec)); } catch { /* ignore */ }
+        if (cueHudBatchDraft) {
+          if (cueHudBatchTimer) { window.clearInterval(cueHudBatchTimer); cueHudBatchTimer = null; }
+          if (cueHudSyncDelaySec === 0) { cueHudBatchDraft.paused = true; cueHudBatchDraft.countdown = 0; }
+          else { cueHudBatchDraft.paused = false; cueHudBatchDraft.countdown = cueHudSyncDelaySec; startBatchCountdownTimer(); }
+        }
+        renderBatchHud();
+      } else if (d.action === 'clear-slot-grade' && d.cueId) {
+        if (cueHudBatchDraft && Array.isArray(cueHudBatchDraft.items)) {
+          cueHudBatchDraft.items = cueHudBatchDraft.items.filter((it) => it.cueId !== d.cueId);
+          if (cueHudBatchDraft.items.length === 0) cueHudBatchDraft = null;
+        }
+        if (cueHudState && Array.isArray(cueHudState.batchItems)) {
+          const item = cueHudState.batchItems.find((b) => b.cueId === d.cueId);
+          if (item) {
+            cueHudState = {
+              ...cueHudState,
+              batchItems: cueHudState.batchItems.map((b) => {
+                if (b.cueId !== d.cueId) return b;
+                const copy = { ...b };
+                delete copy.ratedGrade;
+                delete copy.hitPoints;
+                delete copy.missedPoints;
+                return copy;
+              }),
+            };
+            renderBatchHud();
+            if (!cueHudState.isStandalone) {
+              sendCueHudCommand({ type: 'clear-rating', cueId: d.cueId }, `已重置 ${item.code || `#${item.slot}`} 为未评`, false);
+            }
+          }
+        }
+      } else if (d.action === 'edit-slot-grade' && d.cueId) {
+        // Allow user to edit/override ANY card's grade even AFTER it was auto-confirmed!
+        if (cueHudState && Array.isArray(cueHudState.batchItems)) {
+          const item = cueHudState.batchItems.find((b) => b.cueId === d.cueId);
+          if (item) {
+            const order = [4, 3, 2, 1];
+            const cur = Number(item.ratedGrade) || 0;
+            const nextGrade = cur ? order[(order.indexOf(cur) + 1) % order.length] : 3;
+            const nextStatus = nextGrade === 1 ? 'unclear' : nextGrade === 2 ? 'partial' : 'stable';
+            cueHudState = {
+              ...cueHudState,
+              batchItems: cueHudState.batchItems.map((b) => (b.cueId === d.cueId ? { ...b, ratedGrade: nextGrade } : b)),
+            };
+            renderBatchHud();
+            const ratingPayload = [{ cueId: d.cueId, grade: nextGrade, status: nextStatus }];
+            if (cueHudState.isStandalone) {
+              chrome.runtime.sendMessage({ type: 'CUE_DIRECT_RATE', payload: { ratings: ratingPayload } }).catch(() => {});
+            } else {
+              sendCueHudCommand({ type: 'batch-rate', ratings: ratingPayload }, `✓ 已改档：${item.code || `#${item.slot}`} → ${GRADE_LABELS[nextGrade]}`, false);
+            }
+          }
+        }
+      } else if (d.action === 'cycle-tag' && cueHudBatchDraft) {
+        const entry = cueHudBatchDraft.items.find((it) => Number(it.slot) === Number(d.slot));
+        if (entry) {
+          if (cueHudBatchTimer) { window.clearInterval(cueHudBatchTimer); cueHudBatchTimer = null; }
+          cueHudBatchDraft.paused = true;
+          const order = [4, 3, 2, 1, 0];
+          entry.grade = order[(order.indexOf(entry.grade) + 1) % order.length];
+          renderBatchHud();
+        }
+      } else if (d.action === 'next-batch') {
+        // Auto-commit any unclicked pending ratings BEFORE switching to the next batch so nothing is ever lost!
+        if (cueHudBatchDraft && cueHudBatchDraft.items?.length) commitBatchSyncDraft();
+        sendCueHudCommand({ type: 'request-next-batch', aiStyle: cueHudState?.aiStyle || 'feynman' }, '正在请求下一批 CUE…', true);
+      } else if (d.action === 'continue') {
+        if (cueHudBatchDraft && cueHudBatchDraft.items?.length) commitBatchSyncDraft();
+        const unrated = Array.isArray(cueHudState?.batchItems)
+          ? cueHudState.batchItems.filter((b) => !(b.ratedGrade >= 1 && b.ratedGrade <= 4))
+          : [];
+        if (unrated.length > 0) {
+          const lines = unrated.map((item) => {
+            const code = item.code || `#${item.slot}`;
+            const head = `[${code}] [${item.subjectName || '未分类'}${item.unit ? ' · ' + item.unit : ''}] ${item.prompt || ''}`;
+            const mps = Array.isArray(item.markingPoints) && item.markingPoints.length
+              ? `\n   关键得分点（保密·按 M1/M2… 编号核对）：${item.markingPoints.slice(0, 6).map((p, idx) => `M${idx + 1}:${p}`).join(' | ')}`
+              : '';
+            return head + mps;
+          });
+          const sampleCode = unrated[0].code || `#${unrated[0].slot}`;
+          const msg = [
+            `【JackYun AI 主导复习 · 继续本批剩余 ${unrated.length} 题】`,
+            '请直接向我提问以下尚未定分的题目（不要剧透答案；评分与 M+/M- 严格按你讲解前我的独立回忆当场锁定，批改完末尾附一行同步标签如 `[[JY: ' + sampleCode + '=4|M+1,2]]`）：',
+            '',
+            '--- 本批剩余未评 CUE 题库（参考答案先保密）---',
+            lines.join('\n\n'),
+          ].join('\n');
+          void quickSendInChatGpt(msg);
+        } else {
+          void quickSendInChatGpt('本批所有题目都已经评完啦！请告诉我本批已结束，我准备进入下一批。');
+        }
+      } else if (d.action === 'ask-slot' && (d.code || d.slot)) {
+        const label = d.code || `#${d.slot}`;
+        const matched = Array.isArray(cueHudState?.batchItems)
+          ? cueHudState.batchItems.find((b) => (b.code && b.code === d.code) || Number(b.slot) === Number(d.slot))
+          : null;
+        const promptHint = matched?.prompt ? `（${matched.prompt}）` : '';
+        void quickSendInChatGpt(`请单独讲一下 ${label}${promptHint}，我想再确认一下它的核心要点。`);
+      } else if (d.action === 'rescan') {
+        cueHudLastScannedReply = '';
+        cueHudLastSyncedBatchSig = '';
+        const found = scanChatGptCueFeedback(true);
+        if (!found) {
+          const sampleCode = cueHudState?.batchItems?.[0]?.code || 'B1-1';
+          const sampleCode2 = cueHudState?.batchItems?.[1]?.code || 'B1-2';
+          void quickSendInChatGpt(`请补发一行本批最终评分同步标签，严格使用唯一编号格式：[[JY: ${sampleCode}=3, ${sampleCode2}=4]]`);
+        }
+      } else if (d.action === 'send-chat' && typeof d.text === 'string' && d.text.trim()) {
+        if (cueHudBatchDraft && cueHudBatchDraft.items?.length) commitBatchSyncDraft();
+        void quickSendInChatGpt(d.text.trim());
+      } else if (d.action === 'finish-session') {
+        // Auto-commit any pending unclicked ratings BEFORE finishing & saving the session!
+        if (cueHudBatchDraft && cueHudBatchDraft.items?.length) commitBatchSyncDraft();
+        if (cueHudState?.isStandalone) {
+          cueHudState = null;
+          broadcastCueStateToWorkspace();
+        } else {
+          sendCueHudCommand({ type: 'finish-session' }, '正在通知桌面端打卡保存本轮记录…', false);
+          cueHudState = null;
+          broadcastCueStateToWorkspace();
+        }
+      } else if (d.action === 'start-standalone-batch' && Array.isArray(d.cues) && d.cues.length > 0) {
+        const picked = d.cues.slice(0, 10);
+        const batchNum = (Number(localStorage.getItem('jackyun_standalone_batch_seq') || '0') || 0) + 1;
+        try { localStorage.setItem('jackyun_standalone_batch_seq', String(batchNum)); } catch { /* ignore */ }
+        const batchItems = picked.map((c, i) => ({
+          slot: i + 1,
+          code: `S${batchNum}-${i + 1}`,
+          cueId: c.id,
+          subjectName: c.subjectName || '',
+          unit: c.unit || '',
+          prompt: c.prompt || '',
+          ...(Array.isArray(c.markingPoints) && c.markingPoints.length ? { markingPoints: c.markingPoints.slice(0, 6) } : {}),
+        }));
+        const cardsBlock = picked.map((c, i) => {
+          const code = `S${batchNum}-${i + 1}`;
+          const lines = [`[${code}] [${c.subjectName || '未分类'}${c.unit ? ' · ' + c.unit : ''}] ${c.prompt}`];
+          if (c.subtitle) lines.push(`   补充：${c.subtitle}`);
+          if (c.answer) lines.push(`   参考答案（保密）：${c.answer}`);
+          if (Array.isArray(c.markingPoints) && c.markingPoints.length) {
+            lines.push(`   关键得分点（保密·按 M1/M2… 编号核对）：${c.markingPoints.slice(0, 6).map((p, idx) => `M${idx + 1}:${p}`).join(' | ')}`);
+          }
+          if (Array.isArray(c.weakPoints) && c.weakPoints.length) lines.push(`   上次易错提醒（保密）：${c.weakPoints.join('；')}`);
+          return lines.join('\n');
+        }).join('\n\n');
+        const promptText = [
+          `【JackYun AI 主导 CUE 复习 · 直连批次 S${batchNum}（共 ${picked.length} 题）】`,
+          '不需要角色扮演，保持自然直接的交流，不要剧透答案。本批全部题目都已发给你，**由你根据题目难易自主决定每波抛几题**：简单定义/概念短题可以直接一次抛 4–6 题（甚至整批一次问完）提高效率；中等关联题一次抛 3–4 题；复杂多步机制/难题再拆成 1–2 题深挖。',
+          '核心规则：我全程用语音转文字回答，ASR 经常漏掉“不/没”或出现同音错字。**严禁把疑似识别错字/漏字或没说全直接判 1/4！** 疑似漏字或漏细节先无剧透核实/追问 1 句再定分。',
+          '【防错判与 Mark Scheme 锁分铁律（极重要）】：① 一旦某题需要你讲解或提示答案（判 1/2），**必须严格按你讲解前我的独立回忆当场锁定档位与 `M+`/`M-` 并写入本轮 `[[JY: ...]]`**；严禁先讲完答案再把我听完后的复述/附和算作 `M+` 或提分！② 写 `|M+...|M-...` 前，务必回查下方原始题库中该题编号对应的 `M1/M2…` 原文逐条核对，绝不串号；已定分并讲解过的题，我确认“听懂了”时不要再次输出覆盖原分数。③ 遇到不会或答错的题（1/2），先锁分再用直觉+原理+1个例子认真讲懂，然后问我“听明白了吗？”再进下一组！',
+          `每轮回复最后一行必须使用本批唯一编号（S${batchNum}-1..S${batchNum}-${picked.length}）把本轮已最终定分的题写入同步标签，并附得分点命中情况（|M+讲解前独立说出编号|M-讲解前漏掉或答错编号）：`,
+          `[[JY: S${batchNum}-1=4|M+1,2,3, S${batchNum}-2=2(混淆实际与最大静摩擦)|M+1|M-2,3]]`,
+          '',
+          '--- 本批 CUE 题库（参考答案先保密）---',
+          cardsBlock,
+          '',
+          '请立刻向我发起第一波提问！',
+        ].join('\n');
+        cueHudState = {
+          active: true,
+          isStandalone: true,
+          sessionMode: 'ai-batch',
+          aiStyle: 'feynman',
+          cueId: picked[0].id,
+          subjectName: picked[0].subjectName || '今日到期复习',
+          unit: picked[0].unit || `${picked.length} 题`,
+          index: 0,
+          total: picked.length,
+          batchItems,
+          remainingCount: Math.max(0, Number(d.totalDue || picked.length) - picked.length),
+          updatedAt: Date.now(),
+        };
+        ensureChatGptCueHud();
+        renderBatchHud();
+        void quickSendInChatGpt(promptText);
+      } else if (d.action === 'pull-state') {
+        broadcastCueStateToWorkspace();
+      }
+    });
+  }
+
+  function renderBatchHud() {
+    broadcastCueStateToWorkspace();
+    if (!cueHudShadow || !cueHudState) return;
+    const isBatch = cueHudState.sessionMode === 'ai-batch' && Array.isArray(cueHudState.batchItems) && cueHudState.batchItems.length > 0;
+    const wrap = cueHudShadow.querySelector('.wrap');
+    if (wrap) wrap.classList.toggle('batch-mode', isBatch);
+    if (!isBatch) return;
+
+    const items = cueHudState.batchItems;
+    const ratedCount = items.filter((it) => it.ratedGrade >= 1 && it.ratedGrade <= 4).length;
+    const badge = cueHudShadow.querySelector('.badge');
+    if (badge) badge.textContent = `${ratedCount}/${items.length}`;
+    const titleEl = cueHudShadow.querySelector('.title');
+    if (titleEl) titleEl.textContent = 'JackYun AI 主导';
+
+    const slotsEl = cueHudShadow.querySelector('.batch-slots');
+    if (slotsEl) {
+      slotsEl.textContent = '';
+      for (const item of items) {
+        const g = item.ratedGrade || 0;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `slot-pill${g ? ` g${g}` : ''}`;
+        btn.title = `#${item.slot}${item.isRetry ? ' [错题回炉]' : ''} ${item.prompt || ''}${g ? ` (${GRADE_LABELS[g]})` : ' (待评 · 点击向 AI 提问此题)'}`;
+        btn.textContent = `#${item.slot}${item.isRetry ? '↻' : ''}${g ? ` ${GRADE_LABELS[g]}` : ''}`;
+        btn.addEventListener('click', () => {
+          void quickSendInChatGpt(`请单独讲一下 #${item.slot}，我想再确认一下它的核心要点。`);
+          setCueHudToast(`已向 ChatGPT 追问 #${item.slot}`);
+        });
+        slotsEl.appendChild(btn);
+      }
+    }
+
+    const nextBtn = cueHudShadow.querySelector('.next-batch-btn');
+    if (nextBtn) {
+      const rem = Number(cueHudState.remainingCount) || 0;
+      const allDone = ratedCount >= items.length;
+      nextBtn.classList.toggle('ready', allDone);
+      nextBtn.textContent = allDone
+        ? (rem > 0 ? `推送下一批（剩 ${rem} 题）` : '推送下一批')
+        : (rem > 0 ? `换下一批（剩 ${rem} 题）` : '推送下一批');
+    }
+
+    const syncBar = cueHudShadow.querySelector('.batch-sync-bar');
+    const syncTitle = cueHudShadow.querySelector('.batch-sync-title');
+    const syncTags = cueHudShadow.querySelector('.batch-sync-tags');
+    const delayBtn = cueHudShadow.querySelector('.batch-delay-btn');
+    if (delayBtn) delayBtn.textContent = cueHudSyncDelaySec === 0 ? '手动确认' : `${cueHudSyncDelaySec}s自动`;
+    if (!syncBar || !syncTitle || !syncTags) return;
+
+    if (!cueHudBatchDraft || !cueHudBatchDraft.items.length) {
+      syncBar.classList.remove('show');
+      return;
+    }
+    syncBar.classList.add('show');
+    syncTitle.textContent = cueHudSyncDelaySec === 0
+      ? `识别到 ${cueHudBatchDraft.items.length} 题评分 · 点标签可改档，确认后同步`
+      : cueHudBatchDraft.paused
+        ? `已暂停倒计时 · 点击标签改档后点下方同步`
+        : `识别到 ${cueHudBatchDraft.items.length} 题评分 · ${cueHudBatchDraft.countdown}s 后自动同步（点标签可改）`;
+    syncTags.textContent = '';
+    for (const entry of cueHudBatchDraft.items) {
+      const tag = document.createElement('button');
+      tag.type = 'button';
+      tag.className = `sync-tag g${entry.grade}`;
+      tag.textContent = `#${entry.slot} ${GRADE_LABELS[entry.grade]}`;
+      tag.title = '点击切换评分档位（秒过→想起→模糊→忘了→跳过）';
+      tag.addEventListener('click', () => {
+        if (!cueHudBatchDraft) return;
+        // Pause auto-sync countdown when user starts editing
+        if (cueHudBatchTimer) {
+          window.clearInterval(cueHudBatchTimer);
+          cueHudBatchTimer = null;
+        }
+        cueHudBatchDraft.paused = true;
+        const order = [4, 3, 2, 1, 0];
+        const nextIdx = (order.indexOf(entry.grade) + 1) % order.length;
+        entry.grade = order[nextIdx];
+        renderBatchHud();
+      });
+      syncTags.appendChild(tag);
+    }
+  }
 
   function renderCueHudAiSuggestions() {
     if (!cueHudShadow) return;
@@ -1334,7 +1847,7 @@
     const upBtn = cueHudShadow.querySelector('.upgrade-pts-btn');
     if (row && upBtn) {
       if (cueHudUpgradedPoints.length > 0) {
-        upBtn.textContent = `✨ 一键升级本卡得分点（${cueHudUpgradedPoints.length} 条）`;
+        upBtn.textContent = `一键升级本卡得分点（${cueHudUpgradedPoints.length} 条）`;
         row.classList.add('show');
       } else {
         row.classList.remove('show');
@@ -1342,14 +1855,174 @@
     }
   }
 
-  function scanChatGptCueFeedback() {
-    if (host !== 'chatgpt.com' || !cueHudShadow || !cueHudState?.active) return;
-    const responses = assistantResponses();
-    const latest = responses.at(-1);
-    if (!latest) return;
-    const text = cleanElementText(latest);
-    if (!text || text === cueHudLastScannedReply) return;
+  function parseBatchRatingsFromText(text, batchItems) {
+    const parsed = [];
+    const seenCueIds = new Set();
+    const parseNums = (raw) =>
+      String(raw || '')
+        .split(/[,，、\s]+/)
+        .map((n) => Number(n.replace(/^M/i, '')))
+        .filter((n) => Number.isInteger(n) && n >= 1 && n <= 12);
+    const pushItem = (matchedItem, grade, note = '', mpTail = '') => {
+      if (!matchedItem || !matchedItem.cueId || seenCueIds.has(matchedItem.cueId) || !(grade >= 1 && grade <= 4)) return;
+      seenCueIds.add(matchedItem.cueId);
+      const cleanNote = String(note || '').trim().slice(0, 80);
+      const hitMatch = String(mpTail || '').match(/\|\s*M\+([0-9,，、M\s]+)/i);
+      const missMatch = String(mpTail || '').match(/\|\s*M-([0-9,，、M\s]+)/i);
+      let hitPoints = hitMatch ? parseNums(hitMatch[1]) : [];
+      const missedPoints = missMatch ? parseNums(missMatch[1]) : [];
+      const totalPts = Array.isArray(matchedItem.markingPoints) ? matchedItem.markingPoints.length : 0;
+      if (totalPts > 0 && grade === 4 && !hitPoints.length && !missedPoints.length) {
+        hitPoints = Array.from({ length: totalPts }, (_, idx) => idx + 1);
+      }
+      parsed.push({
+        slot: matchedItem.slot,
+        code: matchedItem.code || `#${matchedItem.slot}`,
+        cueId: matchedItem.cueId,
+        grade,
+        ...(cleanNote ? { note: cleanNote } : {}),
+        ...(hitPoints.length ? { hitPoints } : {}),
+        ...(missedPoints.length ? { missedPoints } : {}),
+      });
+    };
+    const toGrade = (rawVal) => (
+      rawVal === '1' || rawVal === '忘了' ? 1
+      : rawVal === '2' || rawVal === '模糊' ? 2
+      : rawVal === '4' || rawVal === '秒过' ? 4
+      : 3
+    );
+
+    // Tier 1: explicit [[JY: ...]] protocol — supports B5-1=2(错因)|M+1,3|M-2
+    const jyMatches = [...text.matchAll(/\[\[\s*JY\s*[:：]([^\]]+)\]\]/gi)];
+    const lastJy = jyMatches.at(-1);
+    if (lastJy && lastJy[1]) {
+      const seg = lastJy[1];
+      // 1a. Match unique batch codes like B5-1=4|M+1,2,3 or S2-3=2(错因)|M+1|M-2
+      for (const m of seg.matchAll(/([BS]\d+-\d+)\s*[=:：]\s*(1|2|3|4|忘了|模糊|想起|秒过)(?:\s*[（(]([^)）]{2,60})[)）])?((?:\s*\|\s*M[+-][0-9,，、M\s]+)*)/gi)) {
+        const token = m[1].toUpperCase();
+        const matched = batchItems.find((b) => String(b.code || '').toUpperCase() === token);
+        if (matched) pushItem(matched, toGrade(m[2]), m[3] || '', m[4] || '');
+      }
+      // 1b. If no unique batch code matched, allow legacy #1=4|M+1|M-2 format
+      if (parsed.length === 0) {
+        for (const m of seg.matchAll(/#(\d+)\s*[=:：]\s*(1|2|3|4|忘了|模糊|想起|秒过)(?:\s*[（(]([^)）]{2,60})[)）])?((?:\s*\|\s*M[+-][0-9,，、M\s]+)*)/gi)) {
+          const slot = Number(m[1]);
+          const matched = batchItems.find((b) => Number(b.slot) === slot);
+          if (matched) pushItem(matched, toGrade(m[2]), m[3] || '', m[4] || '');
+        }
+      }
+      if (parsed.length > 0) {
+        return parsed.filter((p) => {
+          const existing = batchItems.find((b) => b.cueId === p.cueId);
+          return !existing || Number(existing.ratedGrade || 0) !== p.grade || Boolean(p.missedPoints?.length || p.hitPoints?.length);
+        });
+      }
+    }
+
+    // Tier 2: fallback for ChatGPT headings / tables like "B5-2 — 4/4" or "#2 — 4/4"
+    for (const m of text.matchAll(/([BS]\d+-\d+)(?:[^#\n]{0,20}?)\b([1-4])\s*\/\s*4\b/gi)) {
+      const token = m[1].toUpperCase();
+      const matched = batchItems.find((b) => String(b.code || '').toUpperCase() === token);
+      if (matched) pushItem(matched, Number(m[2]));
+    }
+    if (parsed.length === 0) {
+      for (const m of text.matchAll(/#(\d+)(?:[^#]{0,18}?)\b([1-4])\s*\/\s*4\b/g)) {
+        const matched = batchItems.find((b) => Number(b.slot) === Number(m[1]));
+        if (matched) pushItem(matched, Number(m[2]));
+      }
+    }
+    if (parsed.length === 0) {
+      for (const m of text.matchAll(/#(\d+)\s*[—–\-:：|\s]{1,6}(忘了|模糊|想起|秒过)/g)) {
+        const matched = batchItems.find((b) => Number(b.slot) === Number(m[1]));
+        if (matched) pushItem(matched, toGrade(m[2]));
+      }
+    }
+    return parsed.filter((p) => {
+      const existing = batchItems.find((b) => b.cueId === p.cueId);
+      return !existing || Number(existing.ratedGrade || 0) !== p.grade;
+    });
+  }
+
+  function prettifySyncTagsInChatGpt() {
+    if (host !== 'chatgpt.com') return;
+    const nodes = document.querySelectorAll('[data-message-author-role="assistant"] p, [data-message-author-role="assistant"] li');
+    for (const el of nodes) {
+      if (el.dataset.jySyncBeautified === '1') continue;
+      const txt = el.textContent || '';
+      if (!/\[\[\s*JY\s*:[^\]]+\]\]/i.test(txt)) continue;
+      el.dataset.jySyncBeautified = '1';
+      el.dataset.jyRawSyncText = txt;
+      const cleaned = txt.replace(/\[\[\s*JY\s*:[^\]]+\]\]/gi, '').trim();
+      el.textContent = '';
+      if (cleaned) {
+        const span = document.createElement('span');
+        span.textContent = cleaned + ' ';
+        el.appendChild(span);
+      }
+      const badge = document.createElement('span');
+      badge.setAttribute('data-jy-sync-pill', '1');
+      badge.title = 'JackYun 评分与得分点同步标记（点击查看原始记录）';
+      badge.style.cssText =
+        'display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:500;' +
+        'border:1px solid rgba(16,185,129,0.28);background:rgba(16,185,129,0.10);color:#059669;cursor:pointer;vertical-align:middle;';
+      badge.textContent = '✓ 已同步 JackYun';
+      badge.addEventListener('click', () => {
+        badge.textContent = badge.textContent === '✓ 已同步 JackYun' ? (el.dataset.jyRawSyncText || '✓ 已同步 JackYun') : '✓ 已同步 JackYun';
+      });
+      el.appendChild(badge);
+    }
+  }
+
+  function latestChatGptAssistantTexts() {
+    // Query [data-message-author-role="assistant"] directly so split DOM blocks never hide [[JY: ...]]
+    const direct = [...document.querySelectorAll('[data-message-author-role="assistant"]')];
+    const pool = direct.length ? direct : assistantResponses();
+    return pool.slice(-2).map((el) => {
+      const base = cleanElementText(el);
+      const rawTags = [...el.querySelectorAll('[data-jy-raw-sync-text]')].map((n) => n.getAttribute('data-jy-raw-sync-text') || '').join('\n');
+      return rawTags ? `${base}\n${rawTags}` : base;
+    }).filter(Boolean);
+  }
+
+  function scanChatGptCueFeedback(force = false) {
+    if (host !== 'chatgpt.com' || !cueHudState?.active) return false;
+    const texts = latestChatGptAssistantTexts();
+    const text = texts.at(-1) || '';
+    if (!text) return false;
+    prettifySyncTagsInChatGpt();
+    if (!force && text === cueHudLastScannedReply) return false;
     cueHudLastScannedReply = text;
+
+    // 0. AI-Batch Mode: parse [[JY: B5-1=4, ...]] (or fallback) and trigger confirmation sync bar
+    if (cueHudState.sessionMode === 'ai-batch' && Array.isArray(cueHudState.batchItems) && cueHudState.batchItems.length > 0) {
+      const parsed = parseBatchRatingsFromText(text, cueHudState.batchItems);
+      if (parsed.length > 0) {
+        const sig = `${text.length}:${parsed.map((p) => `${p.cueId}=${p.grade}`).join(',')}`;
+        if (force || (sig !== cueHudLastSyncedBatchSig && (!cueHudBatchDraft || cueHudBatchDraft.sig !== sig))) {
+          // NEVER drop a previous unclicked draft when a new grading message arrives — auto-commit the old draft first!
+          if (cueHudBatchDraft && cueHudBatchDraft.items?.length && cueHudBatchDraft.sig !== sig) {
+            const newCueIds = new Set(parsed.map((p) => p.cueId));
+            const carryOver = cueHudBatchDraft.items.filter((old) => !newCueIds.has(old.cueId));
+            if (carryOver.length > 0) {
+              cueHudBatchDraft = { ...cueHudBatchDraft, items: carryOver };
+              commitBatchSyncDraft();
+            } else {
+              clearBatchSyncDraft();
+            }
+          }
+          cueHudBatchDraft = {
+            sig,
+            items: parsed,
+            countdown: cueHudSyncDelaySec,
+            paused: cueHudSyncDelaySec === 0,
+          };
+          renderBatchHud();
+          startBatchCountdownTimer();
+          return true;
+        }
+      }
+      return false;
+    }
 
     // 1. Parse 【建议自评】... (1/2/3/4 or 忘了/模糊/想起/秒过)
     let nextGrade = 0;
@@ -1387,7 +2060,7 @@
 
   function showChatGptCueHud(meta, toast) {
     if (host !== 'chatgpt.com' || !meta?.active) return;
-    const changedCard = Boolean(cueHudState && cueHudState.cueId !== meta.cueId);
+    const changedCard = Boolean(cueHudState && (cueHudState.cueId !== meta.cueId || cueHudState.sessionMode !== meta.sessionMode));
     cueHudDismissed = false;
     cueHudState = meta;
     ensureChatGptCueHud();
@@ -1396,15 +2069,20 @@
       cueHudPendingRate = null;
       cueHudSuggestedGrade = 0;
       cueHudUpgradedPoints = [];
+      clearBatchSyncDraft();
       renderCueHudPendingRate();
       renderCueHudAiSuggestions();
     }
+    const isBatch = meta.sessionMode === 'ai-batch' && Array.isArray(meta.batchItems) && meta.batchItems.length > 0;
+    const titleEl = cueHudShadow.querySelector('.title');
+    if (titleEl) titleEl.textContent = isBatch ? 'JackYun AI 主导' : 'JackYun CUE';
     const badge = cueHudShadow.querySelector('.badge');
-    if (badge) badge.textContent = `${(Number(meta.index) || 0) + 1}/${Math.max(1, Number(meta.total) || 1)}`;
+    if (badge && !isBatch) badge.textContent = `${(Number(meta.index) || 0) + 1}/${Math.max(1, Number(meta.total) || 1)}`;
     const sub = cueHudShadow.querySelector('.sub');
     if (sub) sub.textContent = [meta.subjectName, meta.unit].filter(Boolean).join(' · ') || 'JackYun Desktop 实时联动中';
     const box = cueHudShadow.querySelector('.prompt-box');
     if (box) box.textContent = meta.cardPrompt || '等待推送下一张 CUE…';
+    renderBatchHud();
     if (toast) setCueHudToast(toast);
   }
 
@@ -1417,8 +2095,18 @@
         chrome.runtime.sendMessage({ type: 'CUE_QUIZ_PULL' }).then((resp) => {
           const meta = resp?.result?.sessionMeta;
           if (meta?.active && !cueHudDismissed) {
-            if (!cueHudState || cueHudState.cueId !== meta.cueId || cueHudState.index !== meta.index || cueHudState.total !== meta.total) {
-              const syncToast = cueHudState ? `已同步桌面端进度：第 ${(Number(meta.index) || 0) + 1}/${Math.max(1, Number(meta.total) || 1)} 题` : '';
+            if (
+              !cueHudState
+              || cueHudState.cueId !== meta.cueId
+              || cueHudState.index !== meta.index
+              || cueHudState.total !== meta.total
+              || cueHudState.sessionMode !== meta.sessionMode
+              || cueHudState.updatedAt !== meta.updatedAt
+            ) {
+              const isBatch = meta.sessionMode === 'ai-batch';
+              const syncToast = cueHudState && !isBatch && cueHudState.cueId !== meta.cueId
+                ? `已同步桌面端进度：第 ${(Number(meta.index) || 0) + 1}/${Math.max(1, Number(meta.total) || 1)} 题`
+                : '';
               showChatGptCueHud(meta, syncToast);
             }
           } else if (meta && !meta.active && cueHudHost) {

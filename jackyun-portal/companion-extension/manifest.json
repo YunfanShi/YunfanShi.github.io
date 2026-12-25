@@ -176,6 +176,15 @@
     },
     {
       "matches": [
+        "https://chatgpt.com/*"
+      ],
+      "js": [
+        "chatgpt-study-cockpit.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
         "https://chalk-c3.seiue.com/*",
         "https://*.seiue.com/*"
       ],

@@ -86,80 +86,74 @@ body {
   letter-spacing: -0.008em;
 }
 
-/* Global Portal Fluid Ambient Mesh Backdrop (1-to-1 match with macOS Desktop) */
+/* Global Portal Fluid Ambient Mesh Backdrop (Zero-Blur GPU Radial Orbs for 60-120fps Web/Mobile) */
 .jy-portal-fluid-backdrop {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
+  contain: strict;
 }
 
 .jy-portal-fluid-orb {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(120px);
-  will-change: transform;
+  transform: translateZ(0);
 }
 
 :root[data-theme="dark"] .jy-portal-fluid-orb-a,
 :root[data-theme="gray"] .jy-portal-fluid-orb-a {
-  width: min(560px, 78vw);
-  height: min(560px, 78vw);
-  left: -110px;
-  top: -120px;
-  background: #3730a3;
-  opacity: 0.42;
+  width: min(820px, 115vw);
+  height: min(820px, 115vw);
+  left: -240px;
+  top: -250px;
+  background: radial-gradient(circle at center, rgba(55, 48, 163, 0.36) 0%, rgba(55, 48, 163, 0.11) 44%, transparent 72%);
 }
 
 :root[data-theme="dark"] .jy-portal-fluid-orb-b,
 :root[data-theme="gray"] .jy-portal-fluid-orb-b {
-  width: min(580px, 82vw);
-  height: min(580px, 82vw);
-  right: -120px;
-  bottom: -140px;
-  background: #581c87;
-  opacity: 0.36;
+  width: min(840px, 120vw);
+  height: min(840px, 120vw);
+  right: -250px;
+  bottom: -270px;
+  background: radial-gradient(circle at center, rgba(88, 28, 135, 0.32) 0%, rgba(88, 28, 135, 0.1) 44%, transparent 72%);
 }
 
 :root[data-theme="dark"] .jy-portal-fluid-orb-c,
 :root[data-theme="gray"] .jy-portal-fluid-orb-c {
-  width: min(460px, 68vw);
-  height: min(460px, 68vw);
-  left: 34%;
-  top: 22%;
-  background: #0369a1;
-  opacity: 0.24;
+  width: min(680px, 100vw);
+  height: min(680px, 100vw);
+  left: 24%;
+  top: 12%;
+  background: radial-gradient(circle at center, rgba(3, 105, 161, 0.22) 0%, rgba(3, 105, 161, 0.06) 44%, transparent 72%);
 }
 
 :root[data-theme="light"] .jy-portal-fluid-orb-a,
 :root:not([data-theme]) .jy-portal-fluid-orb-a {
-  width: min(560px, 78vw);
-  height: min(560px, 78vw);
-  left: -100px;
-  top: -120px;
-  background: #93c5fd;
-  opacity: 0.34;
+  width: min(820px, 115vw);
+  height: min(820px, 115vw);
+  left: -230px;
+  top: -250px;
+  background: radial-gradient(circle at center, rgba(147, 197, 253, 0.32) 0%, rgba(147, 197, 253, 0.1) 44%, transparent 72%);
 }
 
 :root[data-theme="light"] .jy-portal-fluid-orb-b,
 :root:not([data-theme]) .jy-portal-fluid-orb-b {
-  width: min(580px, 82vw);
-  height: min(580px, 82vw);
-  right: -120px;
-  bottom: -140px;
-  background: #c4b5fd;
-  opacity: 0.3;
+  width: min(840px, 120vw);
+  height: min(840px, 120vw);
+  right: -250px;
+  bottom: -270px;
+  background: radial-gradient(circle at center, rgba(196, 181, 253, 0.28) 0%, rgba(196, 181, 253, 0.08) 44%, transparent 72%);
 }
 
 :root[data-theme="light"] .jy-portal-fluid-orb-c,
 :root:not([data-theme]) .jy-portal-fluid-orb-c {
-  width: min(440px, 68vw);
-  height: min(440px, 68vw);
-  left: 36%;
-  top: 24%;
-  background: #a5f3fc;
-  opacity: 0.28;
+  width: min(660px, 98vw);
+  height: min(660px, 98vw);
+  left: 26%;
+  top: 14%;
+  background: radial-gradient(circle at center, rgba(165, 243, 252, 0.26) 0%, rgba(165, 243, 252, 0.08) 44%, transparent 72%);
 }
 
 /* Keep Portal shell layers cleanly above the fluid ambient backdrop */
