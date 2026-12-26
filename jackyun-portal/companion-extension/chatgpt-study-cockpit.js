@@ -1470,6 +1470,34 @@
       appGrid.appendChild(b);
     });
     appCard.appendChild(appGrid);
+
+    // 1-Click Auto-Start LAN & Open JackYun Web in Browser (Side Popup or Tab)
+    const lanSplitRow = document.createElement('div');
+    lanSplitRow.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(128,128,128,0.16);';
+    const lanPopupBtn = document.createElement('button');
+    lanPopupBtn.type = 'button';
+    lanPopupBtn.className = 'btn primary center';
+    lanPopupBtn.textContent = '浏览器小窗开 JackYun (LAN)';
+    lanPopupBtn.addEventListener('click', async () => {
+      showToast('正在开启 Mac LAN 并在浏览器打开 JackYun…');
+      const r = await chrome.runtime.sendMessage({ type: 'OPEN_LAN_BROWSER_SPLIT', payload: { openMode: 'popup' } }).catch(() => null);
+      if (r?.ok) showToast(`✓ 已通过 LAN 打开 ${r.baseUrl}`);
+      else showToast(r?.error || '请确认 JackYun Desktop 正在运行');
+    });
+    const lanTabBtn = document.createElement('button');
+    lanTabBtn.type = 'button';
+    lanTabBtn.className = 'btn center';
+    lanTabBtn.textContent = '新标签页打开 (LAN)';
+    lanTabBtn.addEventListener('click', async () => {
+      showToast('正在开启 Mac LAN 并在新标签页打开…');
+      const r = await chrome.runtime.sendMessage({ type: 'OPEN_LAN_BROWSER_SPLIT', payload: { openMode: 'tab' } }).catch(() => null);
+      if (r?.ok) showToast(`✓ 已打开 ${r.baseUrl}`);
+      else showToast(r?.error || '请确认 JackYun Desktop 正在运行');
+    });
+    lanSplitRow.appendChild(lanPopupBtn);
+    lanSplitRow.appendChild(lanTabBtn);
+    appCard.appendChild(lanSplitRow);
+
     body.appendChild(appCard);
 
     const outWrap = document.createElement('div');

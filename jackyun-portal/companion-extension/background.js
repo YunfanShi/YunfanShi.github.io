@@ -1483,6 +1483,33 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return { ok: false };
       }
     }
+    if (message.type === 'OPEN_LAN_BROWSER_SPLIT') {
+      try {
+        const res = await fetch(`${DESKTOP_LOCAL_BASE}/companion/lan-web-url`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-JackYun-Companion': '1' },
+          body: JSON.stringify(message.payload || {}),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.ok || !data?.joinUrl) {
+          throw new Error(data?.error || '无法启动 JackYun LAN 服务');
+        }
+        const openMode = message.payload?.openMode === 'tab' ? 'tab' : 'popup';
+        if (openMode === 'popup' && chrome.windows?.create) {
+          await chrome.windows.create({
+            url: data.joinUrl,
+            type: 'popup',
+            width: 500,
+            height: 860,
+          });
+        } else {
+          await chrome.tabs.create({ url: data.joinUrl, active: true });
+        }
+        return { ok: true, joinUrl: data.joinUrl, baseUrl: data.baseUrl };
+      } catch (err) {
+        return { ok: false, error: err?.message || '打开失败' };
+      }
+    }
     if (message.type === 'STUDY_CONTEXT_FETCH') {
       const res = await fetch(`${DESKTOP_LOCAL_BASE}/companion/study-context`, {
         headers: { 'X-JackYun-Companion': '1' },

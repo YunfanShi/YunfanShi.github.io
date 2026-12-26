@@ -3,13 +3,13 @@
 import Link from 'next/link';
 import { useLanguage } from '@/components/language-provider';
 
-const GITHUB_RELEASE_BASE = 'https://github.com/YunfanShi/JackYun/releases/download/v0.4.7';
+const GITHUB_RELEASE_BASE = 'https://github.com/YunfanShi/JackYun/releases/download/v0.4.8';
 const LIVE_PRODUCTS_URL = 'https://jackyun.top/products';
 
 const PRODUCTS = [
   {
     id: 'macos',
-    badge: 'macOS · v0.4.7',
+    badge: 'macOS · v0.4.8',
     tone: 'bg-blue-500/18 text-blue-400',
     icon: 'laptop_mac',
     titleZh: 'JackYun Desktop',
@@ -28,14 +28,14 @@ const PRODUCTS = [
       'Dual-deck Crossfade Music Studio, media keys, and macOS menu bar tray',
       'Dynamic Timetable Island, focus blocklists, and 12 official plugins',
     ],
-    primaryHref: `${GITHUB_RELEASE_BASE}/JackYun-Desktop-0.4.7-macos-arm64.dmg`,
+    primaryHref: `${GITHUB_RELEASE_BASE}/JackYun-Desktop-0.4.8-macos-arm64.dmg`,
     primaryLabelZh: '下载 macOS DMG',
     primaryLabelEn: 'Download DMG',
     external: true,
   },
   {
     id: 'lan-mobile',
-    badge: 'LAN /m · v0.4.7',
+    badge: 'LAN /m · v0.4.8',
     tone: 'bg-indigo-500/18 text-indigo-400',
     icon: 'smartphone',
     titleZh: 'Mac LAN 本地服务器 & 移动端 /m',
@@ -87,7 +87,7 @@ const PRODUCTS = [
   },
   {
     id: 'android',
-    badge: 'Android · v0.4.7',
+    badge: 'Android · v0.4.8',
     tone: 'bg-emerald-500/18 text-emerald-400',
     icon: 'android',
     titleZh: 'JackYun Android 客户端',
@@ -104,14 +104,14 @@ const PRODUCTS = [
       'Auto-rediscovers Mac IP on Wi-Fi/Hotspot switches with auto-reconnect',
       'Phone routes to /m, tablets get full multi-pane workspace + keep-awake',
     ],
-    primaryHref: `${GITHUB_RELEASE_BASE}/JackYun-Android-0.4.7-universal.apk`,
+    primaryHref: `${GITHUB_RELEASE_BASE}/JackYun-Android-0.4.8-universal.apk`,
     primaryLabelZh: '下载 Android APK',
     primaryLabelEn: 'Download APK',
     external: true,
   },
   {
     id: 'companion',
-    badge: 'Chrome / Edge · v2.6.0',
+    badge: 'Chrome / Edge · v2.7.0',
     tone: 'bg-purple-500/18 text-purple-400',
     icon: 'extension',
     titleZh: 'JackYun Companion 扩展',
@@ -128,14 +128,14 @@ const PRODUCTS = [
       'Unified Obsidian Glass focus block overlay with 2s hold emergency bypass',
       'Local ad/tracker blocking, active study timer & SEIUE timetable bridge',
     ],
-    primaryHref: '/downloads/jackyun-companion-v2.6.0.zip',
-    primaryLabelZh: '下载 Companion v2.6.0',
+    primaryHref: '/downloads/jackyun-companion-v2.7.0.zip',
+    primaryLabelZh: '下载 Companion v2.7.0',
     primaryLabelEn: 'Download Extension',
     external: true,
   },
   {
     id: 'pwa',
-    badge: 'Web / PWA · v0.4.7',
+    badge: 'Web / PWA · v0.4.8',
     tone: 'bg-amber-500/18 text-amber-400',
     icon: 'devices',
     titleZh: 'Web 自托管版 & PWA',
@@ -152,7 +152,7 @@ const PRODUCTS = [
       'Installable standalone PWA across iOS, iPadOS, macOS & Android',
       'Shares SQLite (WAL + FTS5), AI bridge, and GitHub plugin registry',
     ],
-    primaryHref: `${GITHUB_RELEASE_BASE}/jackyun-web-0.4.7.tar.gz`,
+    primaryHref: `${GITHUB_RELEASE_BASE}/jackyun-web-0.4.8.tar.gz`,
     primaryLabelZh: '下载 Web 自托管包',
     primaryLabelEn: 'Download Web Bundle',
     external: true,
@@ -201,7 +201,7 @@ export default function DesktopProductsPanel() {
         <div className="relative flex flex-wrap items-center justify-between gap-4">
           <div className="max-w-xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/15 px-3 py-1 text-[11px] font-semibold text-blue-400">
-              JackYun Product Family · v0.4.7
+              JackYun Product Family · v0.4.8
             </span>
             <h2 className="mt-3 text-xl font-bold tracking-tight text-[var(--foreground)]">
               {isEn ? 'One Learning Space, Native on Every Device' : '同一个学习空间，原生陪伴你的每一台设备'}
