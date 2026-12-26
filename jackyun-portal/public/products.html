@@ -4,390 +4,463 @@
 <script src="/shared/error-notices.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#050506">
-  <meta name="description" content="探索 JackYun 全平台产品矩阵：macOS 桌面端、Android 客户端、Web / PWA、Companion 与 Watch。把学习空间带到每一台设备。">
-  <title>JackYun Products</title>
+  <meta name="theme-color" content="#08090e">
+  <meta name="description" content="探索 JackYun 全平台产品矩阵：macOS 桌面端 v0.5.0、Mac LAN 移动端、JackYun Scanner、Android、Companion v2.8.0、Web 自托管版与 Watch v3.4.0。">
+  <title>JackYun Products · 全端产品生态</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/Webicon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="JackYun">
   <link rel="icon" href="/Webicon.png" type="image/png">
   <style>
-    :root{--ink:#f5f5f7;--muted:#9a9aa2;--line:rgba(255,255,255,.12);--blue:#7db4ff;--amber:#e8a94c;--green:#7ee2b8;--ease:cubic-bezier(.2,.8,.2,1);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue","PingFang SC",sans-serif;color-scheme:dark}
+    :root{
+      --bg:#08090e;
+      --surface:rgba(255,255,255,.045);
+      --surface-hover:rgba(255,255,255,.075);
+      --border:rgba(255,255,255,.09);
+      --ink:#f5f5f7;
+      --muted:#9ca3af;
+      --accent:#6366f1;
+      --ease:cubic-bezier(.22,1,.36,1);
+      font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue","PingFang SC",sans-serif;
+      color-scheme:dark;
+    }
     *{box-sizing:border-box}
-    html{scroll-behavior:smooth;background:#050506;overflow-x:clip}
-    body{margin:0;background:#050506;color:var(--ink);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+    html{scroll-behavior:smooth;background:var(--bg);overflow-x:clip}
+    body{margin:0;background:radial-gradient(ellipse 80% 45% at 50% -10%,rgba(99,102,241,.18),transparent 70%),var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
     a{color:inherit;text-decoration:none}
-    button{font:inherit}
-    .ambient{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
-    .ambient::before,.ambient::after{content:"";position:absolute;border-radius:50%;filter:blur(110px);opacity:.18}
-    .ambient::before{width:46vw;height:46vw;right:-16vw;top:5vh;background:#246cff}
-    .ambient::after{width:34vw;height:34vw;left:-16vw;top:58vh;background:#d8932e}
-    .nav{position:fixed;z-index:50;left:50%;top:max(16px,env(safe-area-inset-top));width:min(92%,980px);transform:translateX(-50%);display:flex;align-items:center;gap:18px;padding:10px 12px 10px 14px;border:1px solid rgba(255,255,255,.11);border-radius:18px;background:rgba(18,18,20,.68);box-shadow:0 16px 50px rgba(0,0,0,.35);backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%)}
-    .brand{display:flex;align-items:center;gap:10px;margin-right:auto;font-size:14px;font-weight:700;letter-spacing:-.01em}
-    .brand img{width:30px;height:30px;border-radius:9px}
-    .nav-links{display:flex;align-items:center;gap:18px;color:#b8b8bf;font-size:13px}
-    .nav-links a:hover{color:white}
-    .nav-home{display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border-radius:11px;background:#f5f5f7;color:#111114;font-size:13px;font-weight:700;transition:transform .25s var(--ease)}
-    .nav-home:hover{transform:scale(1.03)}
-    .hero{position:relative;z-index:1;min-height:100svh;display:grid;place-items:center;padding:150px 24px 90px;text-align:center}
-    .hero-inner{width:min(1180px,100%)}
-    .eyebrow{display:inline-flex;align-items:center;gap:9px;color:#b9bac2;font-size:12px;font-weight:700;letter-spacing:.18em;text-transform:uppercase}
-    .eyebrow::before{content:"";width:28px;height:1px;background:currentColor}
-    h1{max-width:1050px;margin:28px auto 0;font-size:clamp(62px,10.5vw,150px);line-height:.88;letter-spacing:-.075em;font-weight:760}
-    h1 span{display:block;background:linear-gradient(105deg,#fff 15%,#b9c8de 48%,#fff 80%);-webkit-background-clip:text;background-clip:text;color:transparent}
-    .hero-copy{max-width:680px;margin:34px auto 0;color:#a9aab2;font-size:clamp(18px,2vw,24px);line-height:1.55;letter-spacing:-.02em}
-    .hero-products{position:relative;height:340px;margin:72px auto 0;perspective:1200px}
-    .hero-tile{position:absolute;left:50%;top:15px;width:min(330px,70vw);aspect-ratio:1;border:1px solid rgba(255,255,255,.15);border-radius:38px;background:linear-gradient(145deg,rgba(39,40,45,.94),rgba(12,12,14,.96));box-shadow:0 55px 110px rgba(0,0,0,.65),inset 0 1px rgba(255,255,255,.13);display:grid;place-items:center;transition:transform .8s var(--ease)}
-    .hero-tile:first-child{transform:translateX(-86%) rotateY(14deg) rotateZ(-5deg)}
-    .hero-tile:last-child{transform:translateX(-14%) rotateY(-14deg) rotateZ(5deg)}
-    .hero-products:hover .hero-tile:first-child{transform:translateX(-91%) rotateY(8deg) rotateZ(-7deg)}
-    .hero-products:hover .hero-tile:last-child{transform:translateX(-9%) rotateY(-8deg) rotateZ(7deg)}
-    .app-mark,.companion-mark{width:150px;height:150px;object-fit:cover;filter:drop-shadow(0 30px 30px rgba(0,0,0,.45))}
-    .tile-label{position:absolute;bottom:30px;left:0;right:0;color:#c6c7ce;font-size:14px;font-weight:650}
-    .scroll-cue{display:inline-flex;align-items:center;gap:10px;margin-top:12px;color:#74757d;font-size:12px;text-transform:uppercase;letter-spacing:.14em}
-    .scroll-cue i{display:block;width:1px;height:34px;background:linear-gradient(transparent,#777)}
-    .chapter{position:relative;z-index:1;padding:150px 24px}
-    .chapter-inner{width:min(1280px,100%);margin:auto}
-    .chapter-head{max-width:900px;margin-bottom:70px}
-    .kicker{color:var(--blue);font-size:13px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
-    h2{margin:15px 0 0;font-size:clamp(48px,7vw,96px);line-height:.98;letter-spacing:-.065em;font-weight:740}
-    .chapter-lead{max-width:700px;margin:24px 0 0;color:#a6a7ae;font-size:clamp(18px,2vw,24px);line-height:1.55}
-    .stage{position:relative;min-height:720px;border:1px solid var(--line);border-radius:42px;overflow:hidden;background:#0b0b0d;box-shadow:0 50px 130px rgba(0,0,0,.4)}
-    .stage::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 70% 10%,rgba(43,111,255,.2),transparent 40%),linear-gradient(135deg,rgba(255,255,255,.035),transparent 40%);pointer-events:none}
-    .pwa-stage{display:grid;grid-template-columns:.72fr 1.28fr;align-items:center;padding:clamp(30px,6vw,86px);gap:42px}
-    .product-copy{position:relative;z-index:2}
-    .product-number{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#696a72;letter-spacing:.16em}
-    h3{margin:22px 0 0;font-size:clamp(38px,5vw,68px);line-height:1;letter-spacing:-.055em}
-    .product-copy p{margin:22px 0 0;color:#a4a5ad;font-size:17px;line-height:1.7}
-    .actions{display:flex;flex-wrap:wrap;gap:11px;margin-top:30px}
-    .button{appearance:none;border:0;min-height:50px;padding:0 21px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:9px;background:#f5f5f7;color:#111114;font-size:14px;font-weight:750;cursor:pointer;transition:transform .25s var(--ease),background .25s,color .25s}
-    .button:hover{transform:translateY(-2px)}
-    .button.secondary{border:1px solid rgba(255,255,255,.17);background:rgba(255,255,255,.055);color:#f5f5f7}
-    .button.blue{background:#2f73ff;color:white}
-    .button.amber{background:#e2a247;color:#18120a}
-    .microcopy{min-height:20px;margin-top:13px;color:#777982;font-size:12px;line-height:1.5}
-    .desktop-scene{position:relative;min-height:520px;display:grid;place-items:center;perspective:1200px}
-    .desktop-window{position:relative;width:min(720px,110%);aspect-ratio:1.35;border:1px solid rgba(255,255,255,.18);border-radius:24px;background:#f5f7fb;box-shadow:0 80px 120px rgba(0,0,0,.65),inset 0 1px white;overflow:hidden;transform:rotateY(-8deg) rotateX(3deg)}
-    .window-bar{height:38px;display:flex;align-items:center;gap:7px;padding:0 14px;background:#e7e9ee;border-bottom:1px solid #d3d6dc}
-    .window-bar i{width:10px;height:10px;border-radius:50%;background:#b9bdc7}.window-bar i:first-child{background:#ff635d}.window-bar i:nth-child(2){background:#ffc043}.window-bar i:nth-child(3){background:#34c759}
-    .portal-ui{height:calc(100% - 38px);display:grid;grid-template-columns:92px 1fr;color:#15171b;background:#fff}
-    .portal-side{padding:18px 10px;background:#f1f3f7;border-right:1px solid #e1e4e9}
-    .portal-logo{display:block;width:32px;height:32px;margin-bottom:22px;object-fit:cover}
-    .side-line{height:8px;margin:11px 0;border-radius:10px;background:#d7dbe4}.side-line.active{background:#4788ff}.side-line.short{width:65%}
-    .portal-main{padding:22px;background:linear-gradient(#fff,#f8f9fb)}
-    .portal-main small{font-size:8px;color:#7f8490;text-transform:uppercase;letter-spacing:.12em}.portal-main h4{margin:6px 0 15px;font-size:21px;letter-spacing:-.05em}
-    .ai-strip{height:86px;padding:16px;border-radius:16px;background:linear-gradient(120deg,#0f172a,#203c72);color:white}.ai-strip b{font-size:12px}.ai-strip div{width:70%;height:9px;margin-top:10px;border-radius:9px;background:rgba(255,255,255,.22)}
-    .stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}.stat{height:67px;padding:11px;border:1px solid #e4e6eb;border-radius:13px}.stat i{display:block;width:17px;height:17px;border-radius:6px;background:#dce8ff}.stat b{display:block;margin-top:8px;font-size:11px}
-    .task-list{margin-top:12px;display:grid;gap:7px}.task{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border:1px solid #e7e9ed;border-radius:10px}.task i{width:11px;height:11px;border:1px solid #9ba3b3;border-radius:4px}.task span{width:45%;height:6px;border-radius:9px;background:#d8dce4}
-    .float-badge{position:absolute;right:-4%;bottom:4%;display:flex;align-items:center;gap:12px;padding:14px 18px;border:1px solid rgba(255,255,255,.16);border-radius:18px;background:rgba(18,19,23,.86);box-shadow:0 25px 60px rgba(0,0,0,.45);backdrop-filter:blur(18px)}
-    .float-badge img{width:40px;height:40px}.float-badge strong,.float-badge small{display:block}.float-badge small{margin-top:3px;color:#8d8f97;font-size:11px}
-    .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;margin-top:18px;border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--line)}
-    .fact{padding:24px;background:#0c0c0e}.fact b{display:block;font-size:25px;letter-spacing:-.04em}.fact span{display:block;margin-top:7px;color:#85868e;font-size:12px}
-    .companion-chapter{padding-top:190px}
-    .companion-stage{padding:clamp(30px,6vw,82px);background:radial-gradient(circle at 15% 25%,rgba(103,63,220,.24),transparent 34%),#0b0b0d}
-    .companion-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:70px;align-items:center}
-    .browser-scene{position:relative;min-height:630px;display:grid;place-items:center;perspective:1200px}
-    .browser-page{position:absolute;width:95%;height:76%;border:1px solid rgba(255,255,255,.13);border-radius:24px;background:linear-gradient(155deg,#20222a,#101116);transform:rotateY(8deg) rotateX(2deg);box-shadow:0 70px 120px rgba(0,0,0,.55);overflow:hidden}
-    .browser-top{height:42px;display:flex;align-items:center;gap:7px;padding:0 15px;border-bottom:1px solid rgba(255,255,255,.08);background:#25262c}.browser-top i{width:9px;height:9px;border-radius:50%;background:#5c5f68}.url{width:58%;height:20px;margin-left:16px;border-radius:8px;background:#17181c}
-    .browser-content{padding:38px}.browser-content .line{height:11px;margin:15px 0;border-radius:10px;background:#32353e}.browser-content .line:first-child{width:62%;height:28px;background:#f0f1f3}.browser-content .line:nth-child(2){width:82%}.browser-content .line:nth-child(3){width:72%}.browser-content .line:nth-child(4){width:88%}.browser-card{height:140px;margin-top:34px;border-radius:18px;background:linear-gradient(120deg,#172b48,#25204a)}
-    .extension{position:absolute;z-index:3;right:-2%;top:3%;width:min(350px,82%);padding:16px;border:1px solid rgba(255,255,255,.18);border-radius:24px;background:#f4f7fb;color:#172033;box-shadow:0 55px 110px rgba(0,0,0,.7);transform:rotateY(-5deg) translateZ(40px)}
-    .ext-head{display:flex;align-items:center;gap:10px}.ext-logo{display:block;width:40px;height:40px;object-fit:cover}.ext-head strong{display:block;font-size:14px}.ext-head small{display:block;margin-top:2px;color:#768196;font-size:9px}
-    .protection{display:flex;align-items:center;gap:10px;margin-top:12px;padding:11px;border:1px solid #a6e2c0;border-radius:14px;background:linear-gradient(135deg,#edfff5,#f4fbff)}.shield{width:30px;height:30px;border-radius:10px;background:#16a765;color:white;display:grid;place-items:center;font-size:12px}.protection b{display:block;font-size:11px}.protection span{display:block;margin-top:2px;color:#607186;font-size:8px}.toggle{margin-left:auto;width:36px;height:21px;padding:3px;border-radius:20px;background:#16a765}.toggle::after{content:"";display:block;width:15px;height:15px;margin-left:auto;border-radius:50%;background:white}
-    .ext-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:10px 0;padding:4px;border-radius:12px;background:#e9eef6}.ext-tabs span{padding:7px 2px;border-radius:8px;color:#657186;font-size:8px;text-align:center}.ext-tabs span:first-child{background:white;color:#2458d3;box-shadow:0 2px 7px rgba(0,0,0,.06)}
-    .ext-stats{display:grid;grid-template-columns:1.2fr 1fr;gap:8px}.ext-stat{padding:11px;border:1px solid #dfe6f0;border-radius:13px;background:white}.ext-stat small{color:#68758a;font-size:8px}.ext-stat b{display:block;margin-top:4px;font-size:14px}.ext-progress{height:5px;margin-top:8px;border-radius:6px;background:#e7ecf3;overflow:hidden}.ext-progress i{display:block;width:68%;height:100%;background:#20b77a}
-    .ext-card{margin-top:8px;padding:11px;border:1px solid #dfe6f0;border-radius:13px;background:white}.ext-card strong{font-size:10px}.ext-buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.ext-buttons span{padding:8px;border-radius:8px;background:#285ad6;color:white;font-size:8px;text-align:center}
-    .feature-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:52px}.feature{min-height:170px;padding:22px;border-top:1px solid var(--line)}.feature-index{color:#65666e;font:600 11px ui-monospace,monospace}.feature h4{margin:22px 0 8px;font-size:19px}.feature p{margin:0;color:#898a92;font-size:14px;line-height:1.6}
-    .ecosystem{position:relative;z-index:1;padding:200px 24px 120px;text-align:center}
-    .ecosystem-inner{width:min(1150px,100%);margin:auto}
-    .ecosystem h2{max-width:1000px;margin:0 auto}
-    .ecosystem p{max-width:650px;margin:26px auto 0;color:#9798a1;font-size:20px;line-height:1.65}
-    .orbit{position:relative;height:430px;margin:80px auto 20px;display:grid;place-items:center}
-    .orbit::before,.orbit::after{content:"";position:absolute;border:1px solid rgba(255,255,255,.1);border-radius:50%}.orbit::before{width:620px;height:260px;transform:rotate(-8deg)}.orbit::after{width:810px;height:350px;transform:rotate(12deg)}
-    .orbit-core{position:relative;z-index:2;width:156px;height:156px;border-radius:44px;background:#fff;box-shadow:0 0 90px rgba(255,255,255,.18);display:grid;place-items:center}.orbit-core img{width:130px;height:130px}
-    .orbit-product{position:absolute;z-index:3;padding:13px 17px;border:1px solid rgba(255,255,255,.15);border-radius:17px;background:rgba(17,17,19,.82);box-shadow:0 18px 45px rgba(0,0,0,.3);backdrop-filter:blur(18px);font-size:13px;font-weight:700}.orbit-product.pwa{left:12%;top:26%;color:var(--blue)}.orbit-product.companion{right:10%;bottom:27%;color:#cbb3ff}.orbit-product.cloud{left:18%;bottom:17%;color:var(--green)}
-    .closing-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin-top:42px}
-    footer{position:relative;z-index:1;width:min(1280px,calc(100% - 48px));margin:auto;padding:30px 0 max(38px,env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;color:#6f7078;font-size:12px}
-    .reveal{opacity:0;transform:translateY(32px);transition:opacity .9s var(--ease),transform .9s var(--ease)}.reveal.visible{opacity:1;transform:none}
-    .modal{position:fixed;z-index:100;inset:0;display:none;place-items:center;padding:20px;background:rgba(0,0,0,.72);backdrop-filter:blur(18px)}.modal.open{display:grid}.modal-card{width:min(100%,500px);padding:28px;border:1px solid rgba(255,255,255,.14);border-radius:26px;background:#171719;box-shadow:0 40px 100px rgba(0,0,0,.6)}.modal-card h4{margin:0;font-size:24px}.modal-card p{color:#9c9da5;line-height:1.7}.modal-card ol{padding-left:22px;color:#d2d2d7;line-height:1.9}.modal-card .button{width:100%;margin-top:8px}
-    @media(max-width:900px){.nav-links{display:none}.hero-products{height:290px}.hero-tile{width:min(285px,68vw)}.pwa-stage,.companion-grid{grid-template-columns:1fr}.stage{min-height:0}.desktop-scene,.browser-scene{min-height:520px}.product-copy{max-width:680px}.companion-grid .product-copy{order:-1}.feature-row{grid-template-columns:1fr 1fr}.facts{grid-template-columns:1fr}.orbit{transform:scale(.78);margin-left:-14%;margin-right:-14%}}
-    @media(max-width:600px){.nav{width:calc(100% - 24px)}.nav-home span{display:none}.hero{padding-top:130px}.hero-products{height:235px;margin-top:55px}.hero-tile{border-radius:26px}.app-mark,.companion-mark{width:105px;height:105px}.companion-mark{border-radius:28px;font-size:34px}.tile-label{bottom:20px;font-size:12px}.chapter{padding:110px 16px}.chapter-head{margin-bottom:45px}.stage{border-radius:28px}.pwa-stage,.companion-stage{padding:25px}.desktop-scene{min-height:360px;margin:20px -8px 0}.desktop-window{width:110%;transform:rotateY(-5deg) rotateX(2deg)}.float-badge{right:-8%;padding:9px 11px}.float-badge img{width:30px;height:30px}.browser-scene{min-height:455px;margin:12px -12px 0}.browser-page{left:0;width:90%}.extension{right:-4%;width:82%;padding:12px}.feature-row{grid-template-columns:1fr}.feature{min-height:0}.ecosystem{padding:130px 18px 90px}.orbit{height:310px;transform:scale(.58);margin:-5px -45%}.ecosystem p{font-size:17px}footer{align-items:flex-start;gap:20px;flex-direction:column}.actions .button{flex:1 1 auto}}
-    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.reveal{opacity:1;transform:none;transition:none}.hero-tile,.button{transition:none}}
+
+    /* Clean Google-inspired Top Navigation */
+    .topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px clamp(20px,4vw,48px);background:rgba(8,9,14,.78);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);border-bottom:1px solid rgba(255,255,255,.07)}
+    .topbar-left{display:flex;align-items:center;gap:28px}
+    .brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700;letter-spacing:-.02em}
+    .brand img{width:28px;height:28px;border-radius:8px}
+    .nav-tabs{display:flex;align-items:center;gap:22px;font-size:14px;color:var(--muted)}
+    .nav-tabs a{padding:6px 0;position:relative;transition:color .2s}
+    .nav-tabs a:hover,.nav-tabs a.active{color:var(--ink)}
+    .nav-tabs a.active::after{content:"";position:absolute;left:0;right:0;bottom:-15px;height:2px;border-radius:2px;background:#6366f1}
+    .nav-cta{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;background:#f5f5f7;color:#0a0b10;font-size:13px;font-weight:650;transition:transform .2s var(--ease),opacity .2s}
+    .nav-cta:hover{transform:translateY(-1px);opacity:.94}
+
+    /* Horizontal Product Icon Strip (Google Products Signature Ribbon) */
+    .icon-ribbon-wrap{width:min(1180px,100%);margin:36px auto 0;padding:0 24px}
+    .icon-ribbon{display:flex;align-items:center;justify-content:center;gap:clamp(14px,3vw,36px);overflow-x:auto;padding:14px 8px;scrollbar-width:none}
+    .icon-ribbon::-webkit-scrollbar{display:none}
+    .icon-item{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:68px;cursor:pointer;transition:transform .28s var(--ease)}
+    .icon-item:hover{transform:translateY(-4px)}
+    .icon-badge{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--border);box-shadow:0 10px 28px rgba(0,0,0,.28);transition:background .25s,border-color .25s}
+    .icon-item:hover .icon-badge{background:var(--surface-hover);border-color:rgba(255,255,255,.22)}
+    .icon-item span{font-size:11.5px;font-weight:500;color:var(--muted);white-space:nowrap}
+    .icon-item:hover span{color:var(--ink)}
+
+    /* Centered Airy Hero + Horizontal Pill Jump Bar */
+    .hero{width:min(960px,100%);margin:28px auto 0;padding:16px 24px 40px;text-align:center}
+    .hero h1{margin:0;font-size:clamp(36px,5.6vw,64px);line-height:1.12;letter-spacing:-.04em;font-weight:720;background:linear-gradient(120deg,#ffffff 20%,#c7d2fe 65%,#ffffff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+    .hero p{max-width:640px;margin:16px auto 0;font-size:clamp(15px,1.6vw,18px);line-height:1.65;color:var(--muted)}
+    .pill-bar{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;margin:28px auto 0;padding:6px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.11);box-shadow:0 16px 40px rgba(0,0,0,.32);backdrop-filter:blur(20px)}
+    .pill-bar a{padding:8px 16px;border-radius:999px;font-size:13px;font-weight:500;color:#d1d5db;transition:background .2s,color .2s}
+    .pill-bar a:hover{background:rgba(255,255,255,.11);color:#fff}
+
+    /* Horizontal Wide Product Showcase List */
+    .catalog{width:min(1220px,100%);margin:12px auto 96px;padding:0 24px;display:flex;flex-direction:column;gap:20px}
+    .product-row{scroll-margin-top:86px;display:grid;grid-template-columns:1fr 1.28fr;gap:28px;align-items:center;padding:clamp(22px,3vw,34px);border-radius:28px;background:var(--surface);border:1px solid var(--border);box-shadow:0 20px 60px rgba(0,0,0,.28);transition:border-color .25s,background .25s}
+    .product-row:hover{border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.055)}
+    .row-left{display:flex;flex-direction:column;gap:14px}
+    .row-head{display:flex;align-items:center;gap:14px}
+    .row-icon{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;flex-shrink:0}
+    .row-meta{display:flex;flex-direction:column;gap:3px}
+    .row-meta h2{margin:0;font-size:23px;font-weight:700;letter-spacing:-.025em}
+    .ver-pill{display:inline-flex;align-items:center;width:fit-content;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:650;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+    .row-desc{margin:0;font-size:14px;line-height:1.65;color:#b4b8c4}
+    .row-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:650;transition:transform .2s var(--ease),background .2s}
+    .btn:hover{transform:translateY(-1px)}
+    .btn-primary{background:#f5f5f7;color:#0a0b10}
+    .btn-ghost{background:rgba(255,255,255,.07);color:#e5e7eb;border:1px solid rgba(255,255,255,.1)}
+    .btn-ghost:hover{background:rgba(255,255,255,.13)}
+
+    /* Right Side: 2x2 Horizontal Feature Grid */
+    .feat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .feat-card{padding:15px 16px;border-radius:18px;background:rgba(0,0,0,.26);border:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;gap:5px}
+    .feat-card strong{font-size:13px;font-weight:650;color:#f3f4f6;letter-spacing:-.01em}
+    .feat-card span{font-size:12px;line-height:1.55;color:#9ca3af}
+
+    /* Color Accents */
+    .c-blue{background:rgba(59,130,246,.16);color:#60a5fa}
+    .c-indigo{background:rgba(99,102,241,.18);color:#818cf8}
+    .c-sky{background:rgba(14,165,233,.16);color:#38bdf8}
+    .c-emerald{background:rgba(16,185,129,.16);color:#34d399}
+    .c-purple{background:rgba(168,85,247,.16);color:#c084fc}
+    .c-amber{background:rgba(245,158,11,.16);color:#fbbf24}
+    .c-cyan{background:rgba(6,182,212,.16);color:#22d3ee}
+
+    footer{width:min(1220px,100%);margin:0 auto;padding:28px 24px 56px;border-top:1px solid rgba(255,255,255,.08);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;font-size:12.5px;color:#71717a}
+    footer a:hover{color:#e5e7eb}
+
+    @media (max-width:920px){
+      .product-row{grid-template-columns:1fr;gap:20px}
+      .nav-tabs{display:none}
+    }
+    @media (max-width:560px){
+      .feat-grid{grid-template-columns:1fr}
+      .pill-bar{border-radius:20px}
+    }
   </style>
-<link rel="stylesheet" href="/shared/legacy-theme.css" data-jy-legacy-theme="1" />
-<script src="/jackyun-theme.js"></script>
-<script src="/shared/bilingual-bridge.js"></script>
 </head>
 <body>
-  <div class="ambient" aria-hidden="true"></div>
-  <nav class="nav" aria-label="Products 导航">
-    <a class="brand" href="#top"><img src="/jackyun-logo.png" alt=""><span>JackYun Products</span></a>
-    <div class="nav-links"><a href="#macos">macOS</a><a href="#lan-mobile">LAN 移动端</a><a href="#scanner">Scanner</a><a href="#android">Android</a><a href="#companion">Companion</a><a href="#pwa">Web / PWA</a><a href="#watch">Watch</a></div>
-    <a class="nav-home" href="/dashboard"><span>进入工作台</span><b aria-hidden="true">↗</b></a>
-  </nav>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="/dashboard">
+        <img src="/Webicon.png" alt="JackYun">
+        <span>JackYun</span>
+      </a>
+      <nav class="nav-tabs" aria-label="Primary">
+        <a href="/dashboard">工作台</a>
+        <a href="/products.html" class="active">Products</a>
+        <a href="https://github.com/YunfanShi/JackYun/releases" target="_blank" rel="noreferrer">更新日志</a>
+        <a href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noreferrer">GitHub</a>
+      </nav>
+    </div>
+    <a class="nav-cta" href="/dashboard">打开工作台 →</a>
+  </header>
 
-  <main id="top">
-    <section class="hero">
-      <div class="hero-inner">
-        <span class="eyebrow">JackYun Product Family · v0.4.7</span>
-        <h1><span>让专注，拥有自己的形态。</span></h1>
-        <p class="hero-copy">macOS 原生旗舰工作台、Mac LAN 本地服务器 &amp; 移动端、JackYun Scanner 试卷扫描仪、Android 客户端、ChatGPT 费曼分屏扩展与 Watch 手表端。统一 Obsidian Glass 视觉语言，本地优先、全端协同。</p>
-        <div class="hero-products" aria-label="JackYun 多端产品">
-          <a class="hero-tile" href="#macos"><img class="app-mark" src="/jackyun-logo.png" alt="JackYun macOS Desktop"><span class="tile-label">macOS Desktop · v0.4.7</span></a>
-          <a class="hero-tile" href="#lan-mobile"><img class="companion-mark" src="/jackyun-logo.png" alt="JackYun Mobile & Android"><span class="tile-label">LAN /m &amp; Android · v0.4.7</span></a>
+  <!-- Google-Style Horizontal Product Icon Strip -->
+  <section class="icon-ribbon-wrap" aria-label="JackYun Product Family">
+    <div class="icon-ribbon">
+      <a class="icon-item" href="#desktop">
+        <div class="icon-badge c-blue">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>
         </div>
-        <div class="actions" style="justify-content:center;margin-top:24px">
-          <a class="button blue" href="#macos">下载 macOS 版 ↓</a>
-          <a class="button amber" href="#android">下载 Android APK ↓</a>
-          <a class="button secondary" href="#scanner">JackYun Scanner</a>
-          <a class="button secondary" href="/m">体验移动端 /m ↗</a>
+        <span>Desktop</span>
+      </a>
+      <a class="icon-item" href="#lan-mobile">
+        <div class="icon-badge c-indigo">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg>
         </div>
-        <span class="scroll-cue"><i></i> Explore the family</span>
-      </div>
-    </section>
+        <span>LAN 移动端</span>
+      </a>
+      <a class="icon-item" href="#scanner">
+        <div class="icon-badge c-sky">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a2 2 0 0 1 2-2h2M16 3h2a2 2 0 0 1 2 2v2M20 17v2a2 2 0 0 1-2 2h-2M8 21H6a2 2 0 0 1-2-2v-2"/><path d="M4 12h16"/></svg>
+        </div>
+        <span>Scanner</span>
+      </a>
+      <a class="icon-item" href="#android">
+        <div class="icon-badge c-emerald">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M9 4 7.5 2M15 4l1.5-2"/></svg>
+        </div>
+        <span>Android</span>
+      </a>
+      <a class="icon-item" href="#companion">
+        <div class="icon-badge c-purple">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/><circle cx="12" cy="12" r="3"/></svg>
+        </div>
+        <span>Companion</span>
+      </a>
+      <a class="icon-item" href="#web">
+        <div class="icon-badge c-amber">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+        </div>
+        <span>Web / PWA</span>
+      </a>
+      <a class="icon-item" href="#watch">
+        <div class="icon-badge c-cyan">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"/><path d="M12 9v3l2 1M9 3h6l1 3H8l1-3zM9 21h6l1-3H8l1 3z"/></svg>
+        </div>
+        <span>Watch</span>
+      </a>
+    </div>
+  </section>
 
-    <section class="chapter" id="macos">
-      <div class="chapter-inner">
-        <header class="chapter-head reveal"><span class="kicker">JackYun Desktop · macOS (Apple Silicon)</span><h2>本地优先的旗舰工作台。<br>为 Mac 深度打磨。</h2><p class="chapter-lead">Tauri 2 原生外壳 + 便携 Node 引擎 + SQLite WAL/FTS5 毫秒级全文检索引擎。所有学习记录、错题、任务与本地 AI 对话均保存在本机，断网也能满血运行。</p></header>
-        <div class="stage companion-stage reveal">
-          <div class="product-copy">
-            <span class="product-number">PRODUCT 01 / MACOS DESKTOP · v0.4.7</span>
-            <h3>原生速度，完整能力，零厂商锁定。</h3>
-            <p>内置 CUE FSRS 遗忘曲线与相似错题自动去重、今日智能开场与 7 日备考节奏预测、统一 7 天回收站与 5 秒撤销、SQLite FTS5 中英文全文检索、macOS 菜单栏常驻微控、双轨等功率 Crossfade 无损音乐工作室与物理媒体键接管、LM Studio / Ollama / MLX 本地 AI（支持自动重试与上下文预算裁剪）、系统级防分心护航与课表灵动岛，以及 12 款官方插件生态。</p>
-            <div class="actions">
-              <a class="button blue" id="macos-dmg-download" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">下载 macOS DMG (v0.5.0) <b aria-hidden="true">↓</b></a>
-              <a class="button secondary" id="web-tarball-download" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">Web 自托管包 (tar.gz) <b aria-hidden="true">↓</b></a>
-              <a class="button secondary" id="github-releases-link" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">GitHub Releases <b aria-hidden="true">↗</b></a>
-              <a class="button secondary" href="/plugins">官方插件市场 <b aria-hidden="true">↗</b></a>
-            </div>
-            <p class="microcopy">支持 Apple Silicon (M1 / M2 / M3 / M4) · macOS 13+ · 启动自动检测新版本、1 键 SQLite 快照备份与开机自启。同步提供跨平台自托管包 <code>jackyun-web-0.4.7.tar.gz</code>。</p>
-          </div>
-          <div class="feature-row">
-            <article class="feature"><span class="feature-index">01</span><h4>SQLite WAL + FTS5</h4><p>并发无锁读写、中英文 trigram 毫秒级检索、7 天回收站与增量同步游标。</p></article>
-            <article class="feature"><span class="feature-index">02</span><h4>本地 AI + 自动重试</h4><p>零配置发现 LM Studio / Ollama / MLX，内置瞬断重试、上下文预算裁剪与 AI 快问。</p></article>
-            <article class="feature"><span class="feature-index">03</span><h4>双轨音乐 &amp; 菜单栏</h4><p>双 audio 等功率无缝 Crossfade、macOS 媒体键接管与菜单栏快捷控制。</p></article>
-            <article class="feature"><span class="feature-index">04</span><h4>灵动岛 &amp; 防分心</h4><p>课表灵动岛、内置 7 大娱乐拦截词库与 Obsidian Glass 专注守护遮罩。</p></article>
-          </div>
-        </div>
-      </div>
-    </section>
+  <!-- Centered Hero + Horizontal Quick Pill Bar -->
+  <section class="hero">
+    <h1>同一个学习空间，横跨你的每一台设备</h1>
+    <p>全端统一 Obsidian Glass 视觉与本地优先 SQLite 架构。从 macOS 旗舰工作台、Codex 级 AI Harness、CoreML 试卷扫描，到局域网手机端、Chrome 费曼伴读与腕上 Watch。</p>
+    <div class="pill-bar">
+      <a href="#desktop">macOS 桌面端 v0.5.0</a>
+      <a href="#lan-mobile">LAN 移动端</a>
+      <a href="#scanner">JackYun Scanner</a>
+      <a href="#android">Android 客户端</a>
+      <a href="#companion">Companion v2.8.0</a>
+      <a href="#web">Web / PWA</a>
+      <a href="#watch">Watch v3.4.0</a>
+    </div>
+  </section>
 
-    <section class="chapter" id="lan-mobile">
-      <div class="chapter-inner">
-        <header class="chapter-head reveal"><span class="kicker" style="color:#818cf8">JackYun LAN Server &amp; Mobile /m</span><h2>把你的 Mac 变成私人服务器。<br>手机扫码，秒变原生 App。</h2><p class="chapter-lead">无需公网与云账号，同 Wi-Fi 或个人热点下手机/iPad 扫码即连 Mac 本机工作台；专属商业级 /m 移动端界面，支持弱网自动重连与 64 MB 流式快传。</p></header>
-        <div class="stage companion-stage reveal">
-          <div class="product-copy">
-            <span class="product-number">PRODUCT 02 / MAC LAN SERVER &amp; MOBILE APP · v0.4.7</span>
-            <h3>热点直连、离线队列、Mac 右上角实时可见。</h3>
-            <p>自动过滤 Parallels / Docker / VPN 虚拟网卡，精准识别 iPhone/手机个人热点与真实 Wi-Fi，多网络 1 键切换二维码。手机扫码直达专属 5-Tab 移动端 <code>/m</code>（今日节奏、错题闪卡、本机 AI 对话、专注与 Mac 音乐遥控、快传与剪贴板接力），具备指数退避自动重连、离线读缓存与弱网补传队列；Mac 窗口右上角实时显示移动端动态。</p>
-            <div class="actions">
-              <a class="button blue" href="/m">打开移动端 /m 界面 <b aria-hidden="true">↗</b></a>
-              <a class="button secondary" href="/settings">前往设置开启 LAN 模式 <b aria-hidden="true">↗</b></a>
-            </div>
-            <p class="microcopy">支持 iPhone / iPad Safari（支持添加到主屏幕 PWA 全屏运行）、Android Chrome 与任意局域网浏览器 · 一次性扫码令牌 + 6 位 PIN 防爆破锁定。</p>
+  <!-- Horizontal Wide Showcase Rows -->
+  <main class="catalog">
+    <!-- 1. JackYun Desktop -->
+    <article id="desktop" class="product-row">
+      <div class="row-left">
+        <div class="row-head">
+          <div class="row-icon c-blue">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>
           </div>
-          <div class="feature-row">
-            <article class="feature"><span class="feature-index">01</span><h4>热点智能选路</h4><p>自动屏蔽虚拟机与 VPN 假 IP，优先识别个人热点与真实 Wi-Fi，切网自动恢复。</p></article>
-            <article class="feature"><span class="feature-index">02</span><h4>专属 /m 五大 Tab</h4><p>Apple iOS 风格无边框分组卡片：今日、错题闪卡、AI 对话、专注遥控、我的。</p></article>
-            <article class="feature"><span class="feature-index">03</span><h4>64MB 快传 &amp; 剪贴板</h4><p>手机直传任意文件至 Mac 下载目录（带进度条与速率），支持跨设备文字/链接接力。</p></article>
-            <article class="feature"><span class="feature-index">04</span><h4>弱网重连 &amp; 离线队列</h4><p>2s→15s 指数退避自动重连、离线读缓存、断网勾选/评分恢复连接后自动补传。</p></article>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="chapter" id="scanner">
-      <div class="chapter-inner">
-        <header class="chapter-head reveal"><span class="kicker" style="color:#38bdf8">JackYun Scanner · CoreML</span><h2>纸面试卷，一拍成册。<br>错题框选，直推 CUE。</h2><p class="chapter-lead">原生 Swift + Metal + Apple Neural Engine 深度学习文档扫描仪，打通「纸质试卷 → 高清 PDF / 微信小文件 → 错题直推 JackYun CUE」完整闭环。</p></header>
-        <div class="stage companion-stage reveal">
-          <div class="product-copy">
-            <span class="product-number">PRODUCT 03 / JACKYUN SCANNER 4K · MACOS NATIVE</span>
-            <h3>Neural Engine 四角识别，商业级扫描质感。</h3>
-            <p>内置 DocAligner LCNet100 CoreML 神经网络（ANE 毫秒级四角定位），支持 4K 摄像头原生最高画质与手机扫码随手拍（连入后自动休眠电脑镜头）；提供自动页码检测与缺页提醒、微信小文件压缩 PDF、15 步撤销重做、去阴影/去手写，以及在预览画布直接框选一道错题一键推送到 JackYun Desktop CUE 错题本。</p>
-            <div class="actions">
-              <a class="button blue" href="/plugins">在 JackYun Desktop 中启用 Scanner <b aria-hidden="true">↗</b></a>
-            </div>
-            <p class="microcopy">macOS 14+ 原生 Apple Silicon 应用 · 原子落盘保护 · 内置本地 AI 智能试卷命名。</p>
-          </div>
-          <div class="feature-row">
-            <article class="feature"><span class="feature-index">01</span><h4>CoreML 四角定位</h4><p>内置 DocAligner 神经网络，浅色桌面、斜拍与阴影环境下依然稳稳锁定纸边。</p></article>
-            <article class="feature"><span class="feature-index">02</span><h4>框选错题直推 CUE</h4><p>在扫描页直接拖框截取错题，OCR 自动提题干并推送到本机 JackYun 错题本。</p></article>
-            <article class="feature"><span class="feature-index">03</span><h4>缺页提醒 &amp; 压缩</h4><p>自动识别试卷页码并高亮缺页，新增微信小文件 PDF 压缩档兼顾清晰与体积。</p></article>
-            <article class="feature"><span class="feature-index">04</span><h4>15 步撤销 &amp; 随手拍</h4><p>⌘Z/⌘⇧Z 无损撤回编辑，手机扫码即变无线高拍仪，自动隐藏弹窗。</p></article>
+          <div class="row-meta">
+            <h2>JackYun Desktop</h2>
+            <span class="ver-pill c-blue">macOS Apple Silicon · v0.5.0</span>
           </div>
         </div>
-      </div>
-    </section>
-
-    <section class="chapter" id="android">
-      <div class="chapter-inner">
-        <header class="chapter-head reveal"><span class="kicker" style="color:var(--green)">JackYun Android · Mobile &amp; Tablet</span><h2>与 macOS 同源品质，<br>直连 Mac 与云端双模式。</h2><p class="chapter-lead">旗舰级 Android 原生外壳，手机/折叠屏/平板全形态适配；既可独立连接云端，也可像网页一样一键直连 Mac LAN 本地服务器，切热点自动追回新 IP。</p></header>
-        <div class="stage companion-stage reveal">
-          <div class="product-copy">
-            <span class="product-number">PRODUCT 04 / ANDROID APK · v0.4.7</span>
-            <h3>macOS 级视觉体验，原生热点快连。</h3>
-            <p>内置 Bonjour 与个人热点网段并发快探（校园网屏蔽 mDNS 也能 1 秒找到 Mac），手机端连接后自动直达专属 <code>/m</code> 界面，平板端自动启用宽屏工作台；切 Wi-Fi / 热点时自动重连新 IP，离线守护页支持自动倒计时重连与一键切回云端模式。</p>
-            <div class="actions">
-              <a class="button amber" id="android-apk-download" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">下载 Android 通用 APK (v0.5.0) <b aria-hidden="true">↓</b></a>
-              <a class="button secondary" id="android-docs-link" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noopener">查看 Android 说明 <b aria-hidden="true">↗</b></a>
-            </div>
-            <p class="microcopy">支持 Android 7.0+ (API 24+) · 手机 / 折叠屏 / 平板通用 APK · 关闭不安全系统备份与公网明文流量，安全硬化。</p>
-          </div>
-          <div class="feature-row">
-            <article class="feature"><span class="feature-index">01</span><h4>热点 / 切网自动重连</h4><p>自动探测个人热点网关与 Bonjour，切网后自动发现 Mac 新地址并恢复会话。</p></article>
-            <article class="feature"><span class="feature-index">02</span><h4>全形态屏幕适配</h4><p>手机自动进入 /m 原生 5-Tab 体验，折叠屏与平板自动展开多栏工作台。</p></article>
-            <article class="feature"><span class="feature-index">03</span><h4>Mac 双向快传</h4><p>完整支持 64MB 流式文件快传、剪贴板接力、拍照入 CUE 与 LocalDrop。</p></article>
-            <article class="feature"><span class="feature-index">04</span><h4>原生能力与自更新</h4><p>支持长按快捷方式、全屏视频、专注防息屏与应用内直连 GitHub 检查更新。</p></article>
-          </div>
+        <p class="row-desc">本地优先学习与效率旗舰工作台。内置 Codex 级 Agent Harness、DeepSeek 体验级 AI 聊天室、Edexcel 严格锁死模考看板与 Platform Mesh 跨端底座。</p>
+        <div class="row-actions">
+          <a class="btn btn-primary" href="https://github.com/YunfanShi/JackYun/releases/download/v0.5.0/JackYun-Desktop-0.5.0-macos-arm64.dmg" target="_blank" rel="noreferrer">下载 macOS DMG (v0.5.0)</a>
+          <a class="btn btn-ghost" href="https://github.com/YunfanShi/JackYun/releases" target="_blank" rel="noreferrer">所有版本</a>
         </div>
       </div>
-    </section>
-
-    <section class="chapter" id="pwa">
-      <div class="chapter-inner">
-        <header class="chapter-head reveal"><span class="kicker">JackYun PWA</span><h2>整个学习空间。<br>现在，它像一个 App。</h2><p class="chapter-lead">独立窗口、主屏幕图标、离线恢复与无缝更新。保留完整 Portal 能力，却少了浏览器的边界感。</p></header>
-        <div class="stage pwa-stage reveal">
-          <div class="product-copy">
-            <span class="product-number">PRODUCT 03 / WEB APP &amp; PWA · v3.87.0</span>
-            <h3>打开，直接进入状态。</h3>
-            <p>从桌面或主屏幕启动 JackYun。你的任务、复习、阅读与专注工具仍在熟悉的位置，并继续使用本地优先的同步方式。</p>
-            <div class="actions"><button class="button blue" id="install-pwa" type="button"><span>安装 JackYun</span><b aria-hidden="true">↓</b></button><a class="button secondary" href="/dashboard">打开网页版 <b aria-hidden="true">↗</b></a></div>
-            <p class="microcopy" id="install-status" role="status">Chrome / Edge 电脑与 Android；iPhone / iPad 添加到主屏幕；Mac Safari 添加到程序坞。</p>
-            <div class="facts"><div class="fact"><b>全屏</b><span>独立应用窗口</span></div><div class="fact"><b>离线</b><span>断网恢复与本地队列</span></div><div class="fact"><b>自动</b><span>安全更新提醒</span></div></div>
-          </div>
-          <div class="desktop-scene" aria-label="JackYun PWA 工作区预览">
-            <div class="desktop-window"><div class="window-bar"><i></i><i></i><i></i></div><div class="portal-ui"><aside class="portal-side"><img class="portal-logo" src="/jackyun-logo.png" alt=""><div class="side-line active"></div><div class="side-line"></div><div class="side-line short"></div><div class="side-line"></div><div class="side-line short"></div></aside><div class="portal-main"><small>Your learning space</small><h4>把今天，变成长期能力。</h4><div class="ai-strip"><b>JackYun AI</b><div></div><div style="width:48%"></div></div><div class="stat-grid"><div class="stat"><i></i><b>今日任务</b></div><div class="stat"><i></i><b>专注时间</b></div><div class="stat"><i></i><b>复习队列</b></div></div><div class="task-list"><div class="task"><i></i><span></span></div><div class="task"><i></i><span style="width:62%"></span></div><div class="task"><i></i><span style="width:38%"></span></div></div></div></div></div>
-            <div class="float-badge"><img src="/jackyun-logo.png" alt=""><span><strong>Installed</strong><small>JackYun is ready</small></span></div>
-          </div>
+      <div class="feat-grid">
+        <div class="feat-card">
+          <strong>Codex 级 Agent Harness</strong>
+          <span>本地工作区文件红绿 Diff 审批、检查点一键回滚与受控终端执行卡片。</span>
+        </div>
+        <div class="feat-card">
+          <strong>120fps AI 工作台 &amp; 悬浮快问</strong>
+          <span>段落增量 Markdown、DeepSeek 计时思考框与双胶囊、⌘L 分割线、@ 引用与 Canvas ⌘K 改写。</span>
+        </div>
+        <div class="feat-card">
+          <strong>Edexcel 严格模考看板</strong>
+          <span>区分「开考即锁死不可暂停」模考模式与灵活练习模式，15m/5m 预警与到点铃声。</span>
+        </div>
+        <div class="feat-card">
+          <strong>SQLite WAL + FTS5 &amp; 灵动岛</strong>
+          <span>毫秒级中英文全文检索、课表/音乐精准歌词灵动岛、7 天回收站与 12 款官方插件。</span>
         </div>
       </div>
-    </section>
+    </article>
 
-    <section class="chapter companion-chapter" id="companion">
-      <div class="chapter-inner">
-        <header class="chapter-head reveal"><span class="kicker" style="color:#c4a7ff">JackYun Companion</span><h2>你的浏览器，<br>也懂得何时该专注。</h2><p class="chapter-lead">学习时间、净网保护、English SafeGuard 与网页 AI 自动化，被收进一个安静而有力量的浏览器搭档。</p></header>
-        <div class="stage companion-stage reveal">
-          <div class="companion-grid">
-            <div class="browser-scene" aria-label="JackYun Companion 扩展预览">
-              <div class="browser-page"><div class="browser-top"><i></i><i></i><i></i><span class="url"></span></div><div class="browser-content"><div class="line"></div><div class="line"></div><div class="line"></div><div class="line"></div><div class="browser-card"></div></div></div>
-              <div class="extension"><div class="ext-head"><img class="ext-logo" src="/jackyun-logo.png" alt=""><span><strong>JackYun Companion</strong><small>同步完成 · 本地优先</small></span></div><div class="protection"><div class="shield">◆</div><span><b>净网保护已开启</b><span>广告与追踪拦截正在运行</span></span><div class="toggle"></div></div><div class="ext-tabs"><span>概览</span><span>AI 自动</span><span>净网</span><span>工具</span></div><div class="ext-stats"><div class="ext-stat"><small>今日有效学习</small><b>82 分钟</b><div class="ext-progress"><i></i></div></div><div class="ext-stat"><small>每日目标</small><b>120 分钟</b></div></div><div class="ext-card"><strong>专注计时</strong><div class="ext-buttons"><span>25 分钟</span><span>50 分钟</span></div></div></div>
-            </div>
-            <div class="product-copy">
-              <span class="product-number">PRODUCT 04 / BROWSER EXTENSION · v2.6.0</span>
-              <h3>守护每一次浏览。</h3>
-              <p>在 Chrome 与 Edge 中记录真正有效的学习时间，过滤广告与追踪，联动 Portal 任务、SEIUE 课表桥接和专注记录。页面正文默认留在本机。</p>
-              <div class="actions"><a class="button amber" id="companion-download" href="/downloads/jackyun-companion-v2.8.0.zip" download>下载 Companion <span id="companion-version">2.8.0</span> <b aria-hidden="true">↓</b></a><a class="button secondary" href="/downloads/companion-install.md" target="_blank" rel="noopener">安装指南 <b aria-hidden="true">↗</b></a></div>
-              <p class="microcopy">BETA ZIP · Chrome / Edge · Manifest V3 · 需加载已解压扩展</p>
-              <div class="actions" style="margin-top:18px"><a class="button secondary" id="stable-download" href="/downloads/jackyun-companion-v1.1.0.crx" download>Stable CRX 1.1.0</a><a class="button secondary" href="/downloads/companion-release.json" target="_blank" rel="noopener">发布清单</a></div>
-            </div>
+    <!-- 2. Mac LAN Server & Mobile -->
+    <article id="lan-mobile" class="product-row">
+      <div class="row-left">
+        <div class="row-head">
+          <div class="row-icon c-indigo">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg>
           </div>
-          <div class="feature-row"><article class="feature"><span class="feature-index">01</span><h4>专注统计</h4><p>失焦、后台和空闲时自动暂停，只记录真正投入的时间。</p></article><article class="feature"><span class="feature-index">02</span><h4>净网保护</h4><p>本地拦截广告与追踪请求，同时清理页面残留广告位。</p></article><article class="feature"><span class="feature-index">03</span><h4>SafeGuard</h4><p>在需要时暂停非学习中文页面，守住英语沉浸环境。</p></article><article class="feature"><span class="feature-index">04</span><h4>网页 AI</h4><p>在支持的网站自动发送请求，并把完整结果带回 Portal。</p></article></div>
+          <div class="row-meta">
+            <h2>Mac LAN 本地服务器 &amp; 移动端</h2>
+            <span class="ver-pill c-indigo">Platform Mesh · :45820</span>
+          </div>
+        </div>
+        <p class="row-desc">一键将 Mac 变成局域网 / 个人热点私人服务器，手机与平板扫码直达完整版全功能工作台，并自动叠加专属移动端自适应界面。</p>
+        <div class="row-actions">
+          <a class="btn btn-primary" href="/dashboard">打开本地工作台</a>
+          <a class="btn btn-ghost" href="/settings">前往局域网设置</a>
         </div>
       </div>
-    </section>
-
-    <section class="chapter" id="watch">
-      <div class="chapter-inner">
-        <header class="chapter-head reveal"><span class="kicker">JackYun Watch</span><h2>抬起手腕，<br>看见下一件事。</h2><p class="chapter-lead">原生手表客户端，把课表、提醒与基础操作放在手边。面向 HUAWEI WATCH 4 的独立联网测试版。</p></header>
-        <div class="stage companion-stage reveal">
-          <div class="product-copy"><span class="product-number">PRODUCT 07 / NATIVE WATCH APP · v3.4.0</span><h3>为手腕上的操作而设计。</h3><p>v3.4.0 全面升级为与全系一致的 Obsidian Glass OLED 视觉，并正式接入 Mac Platform Mesh（:45820）——抬腕即可遥控 Mac 音乐播放与开启专注守护。课表、任务、专注计时与倒计日离线可用；上下课系统闹钟配合后台守护，重启后自动恢复。内置离线 KaTeX 数学公式、2000 字流式 AI 问答、轻量文字浏览器与原生封面书架，适配圆屏与方屏。</p><div class="actions"><a class="button blue" href="/settings?section=watch">扫码登录与管理手表 <b aria-hidden="true">↗</b></a><a class="button secondary" href="https://github.com/YunfanShi/JackYun-Watch/actions" target="_blank" rel="noopener">Watch 3.4.0 构建与下载 <b aria-hidden="true">↗</b></a><a class="button secondary" href="/downloads/JackYun-Watch-3.3.2-beta.1.apk" download>稳定版 APK (3.3.2) <b aria-hidden="true">↓</b></a></div><p class="microcopy">3.4.0 · Obsidian Glass OLED + Mac Platform Mesh 遥控 · 约 1.5 MB 纯 Kotlin 通用 APK（无原生 .so 依赖，适配 HUAWEI WATCH 4 及 Android 6.0+ 手表）。首次使用请允许通知与后台运行权限。</p></div>
-          <div class="feature-row"><article class="feature"><span class="feature-index">01</span><h4>课表与提醒</h4><p>当前课程与倒计时，系统上下课闹钟配合后台守护，关闭页面后继续提醒。</p></article><article class="feature"><span class="feature-index">02</span><h4>任务与通知</h4><p>查看今日任务、完成或撤销完成，阅读账号通知并标记已读。</p></article><article class="feature"><span class="feature-index">03</span><h4>专注与倒计日</h4><p>开始、暂停或继续专注计时，查看重要日期还有多少天。</p></article><article class="feature"><span class="feature-index">04</span><h4>CUE 与同步</h4><p>查看待学数量和学科分布，离线操作在恢复联网后提交。</p></article></div>
+      <div class="feat-grid">
+        <div class="feat-card">
+          <strong>全功能移动自适应 UI</strong>
+          <span>手机/平板直接解锁完整功能，配备输入法自动避让底部毛玻璃 Dock 与 15 模块抽屉。</span>
+        </div>
+        <div class="feat-card">
+          <strong>智能多网识别与防爆破</strong>
+          <span>屏蔽 VPN/虚拟机网卡、精准锁定热点与真实 Wi-Fi，一次性扫码 Token 与 7 天持久会话。</span>
+        </div>
+        <div class="feat-card">
+          <strong>64 MB 极速快传与接力</strong>
+          <span>支持电脑与手机双向流式传文件、跨设备剪贴板接力与右上角实时操作状态胶囊。</span>
+        </div>
+        <div class="feat-card">
+          <strong>弱网重连与离线补传</strong>
+          <span>2s→15s 指数退避自动重连、离线缓存读取与断网编辑自动排队补传。</span>
         </div>
       </div>
-    </section>
+    </article>
 
-    <section class="ecosystem" id="together">
-      <div class="ecosystem-inner reveal"><span class="kicker">Better together</span><h2>同一个学习空间。<br>在每一台设备上陪伴你。</h2><p>macOS 桌面端提供旗舰本地 AI 与防分心体验，Android 客户端覆盖手机/平板全形态与 Mac 双向互通，Web / PWA 在任意浏览器即开即用，Companion 守护浏览专注，Watch 把课表与提醒带到手腕。</p><div class="orbit" aria-hidden="true"><div class="orbit-core"><img src="/jackyun-logo.png" alt=""></div><span class="orbit-product pwa">macOS · Android · Web</span><span class="orbit-product companion">Companion · Plugins</span><span class="orbit-product cloud">Sync · Local First</span></div><div class="closing-actions"><button class="button blue" type="button" data-install-pwa>安装 PWA</button><a class="button amber" href="/downloads/jackyun-companion-v2.6.0.zip" download>下载 Companion v2.6.0</a></div></div>
-    </section>
+    <!-- 3. JackYun Scanner -->
+    <article id="scanner" class="product-row">
+      <div class="row-left">
+        <div class="row-head">
+          <div class="row-icon c-sky">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a2 2 0 0 1 2-2h2M16 3h2a2 2 0 0 1 2 2v2M20 17v2a2 2 0 0 1-2 2h-2M8 21H6a2 2 0 0 1-2-2v-2"/><path d="M4 12h16"/></svg>
+          </div>
+          <div class="row-meta">
+            <h2>JackYun Scanner</h2>
+            <span class="ver-pill c-sky">Swift + Metal + CoreML</span>
+          </div>
+        </div>
+        <p class="row-desc">Apple Silicon 原生试卷扫描与错题提取工具。深度整合苹果连续互通相机、CoreML 神经引擎与统一 LAN 网关接力。</p>
+        <div class="row-actions">
+          <a class="btn btn-primary" href="/plugins">在插件中心启动</a>
+          <a class="btn btn-ghost" href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noreferrer">查看文档</a>
+        </div>
+      </div>
+      <div class="feat-grid">
+        <div class="feat-card">
+          <strong>CoreML 深度学习锁边</strong>
+          <span>内置 DocAligner LCNet100 模型跑在 Apple 神经引擎，浅色桌面与斜拍稳锁四角。</span>
+        </div>
+        <div class="feat-card">
+          <strong>苹果扫描自动关镜 &amp; 3m 休眠</strong>
+          <span>切换苹果原生扫描立即熄灭 Mac 镜头绿灯，连续 3 分钟无操作自动休眠省电护隐私。</span>
+        </div>
+        <div class="feat-card">
+          <strong>统一 LAN 网关接力（免二次扫码）</strong>
+          <span>自动注册到桌面端统一网关，一键呼叫已连手机直接接力拍照回传。</span>
+        </div>
+        <div class="feat-card">
+          <strong>错题框选直推 CUE &amp; Drive 归档</strong>
+          <span>15 步无损撤销重做、框选错题带 OCR 直写 CUE 库，支持 Google Drive 自动分类归档。</span>
+        </div>
+      </div>
+    </article>
+
+    <!-- 4. JackYun Android -->
+    <article id="android" class="product-row">
+      <div class="row-left">
+        <div class="row-head">
+          <div class="row-icon c-emerald">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M9 4 7.5 2M15 4l1.5-2"/></svg>
+          </div>
+          <div class="row-meta">
+            <h2>JackYun Android 客户端</h2>
+            <span class="ver-pill c-emerald">Android APK · v0.5.0</span>
+          </div>
+        </div>
+        <p class="row-desc">手机、折叠屏与平板通用原生客户端，支持云端与 Mac LAN 双模式无缝切换，内置 Bonjour 与个人热点并发发现。</p>
+        <div class="row-actions">
+          <a class="btn btn-primary" href="https://github.com/YunfanShi/JackYun/releases/download/v0.5.0/JackYun-Android-0.5.0-universal.apk" target="_blank" rel="noreferrer">下载 Android APK (v0.5.0)</a>
+        </div>
+      </div>
+      <div class="feat-grid">
+        <div class="feat-card">
+          <strong>Bonjour + 热点秒级发现</strong>
+          <span>即使校园网屏蔽 mDNS 广播，并发热点探测依然能 1 秒自动发现你的 Mac 主机。</span>
+        </div>
+        <div class="feat-card">
+          <strong>手机/平板全功能适配</strong>
+          <span>直达全功能工作台，折叠屏与平板自动展开宽屏多栏布局，专注模式自动防息屏。</span>
+        </div>
+        <div class="feat-card">
+          <strong>切换网络自动追回 IP</strong>
+          <span>从 Wi-Fi 切到个人热点自动重寻 Mac 新地址，离线守护页支持倒计时自动重连。</span>
+        </div>
+        <div class="feat-card">
+          <strong>安全网络策略硬化</strong>
+          <span>公网域名强制 HTTPS 传输，关闭系统自动云备份保护本地学习数据与凭证安全。</span>
+        </div>
+      </div>
+    </article>
+
+    <!-- 5. JackYun Companion -->
+    <article id="companion" class="product-row">
+      <div class="row-left">
+        <div class="row-head">
+          <div class="row-icon c-purple">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/><circle cx="12" cy="12" r="3"/></svg>
+          </div>
+          <div class="row-meta">
+            <h2>JackYun Companion 扩展</h2>
+            <span class="ver-pill c-purple">Chrome / Edge · v2.8.0</span>
+          </div>
+        </div>
+        <p class="row-desc">为 ChatGPT 打造的费曼分屏复习伴侣与专注净网护航扩展，将错题本、网页 AI 中转与桌面端彻底打通。</p>
+        <div class="row-actions">
+          <a class="btn btn-primary" href="/downloads/jackyun-companion-v2.8.0.zip" download>下载 Companion v2.8.0</a>
+        </div>
+      </div>
+      <div class="feat-grid">
+        <div class="feat-card">
+          <strong>专属 CUE 对话管理（ID 锁定）</strong>
+          <span>自动绑定并支持自定义重命名专属 ChatGPT 线程，每次复习自动回到同一对话不丢上下文。</span>
+        </div>
+        <div class="feat-card">
+          <strong>A/B/C/D 字母档位 + OWTE 判分</strong>
+          <span>告别死板八股文与分数误判，支持 1–3 轮苏格拉底追问与错漏先讲透再进下一题。</span>
+        </div>
+        <div class="feat-card">
+          <strong>划词避让 + 一键 LAN 分屏</strong>
+          <span>划词收 CUE/存笔记工具条自动下移避开 ChatGPT 原生按钮，支持浏览器内一键分屏。</span>
+        </div>
+        <div class="feat-card">
+          <strong>Obsidian Glass 专注拦截与净网</strong>
+          <span>7 大娱乐防分心词库、长按 2 秒应急放行、本地广告拦截与 SEIUE 课表桥接。</span>
+        </div>
+      </div>
+    </article>
+
+    <!-- 6. Web Self-Hosted & PWA -->
+    <article id="web" class="product-row">
+      <div class="row-left">
+        <div class="row-head">
+          <div class="row-icon c-amber">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+          </div>
+          <div class="row-meta">
+            <h2>Web 自托管版 &amp; PWA</h2>
+            <span class="ver-pill c-amber">Node / Docker / PWA · v0.5.0</span>
+          </div>
+        </div>
+        <p class="row-desc">跨平台自托管压缩包与全端可安装 PWA，一条命令即可部署到个人服务器、NAS 或任何浏览器设备。</p>
+        <div class="row-actions">
+          <a class="btn btn-primary" href="https://github.com/YunfanShi/JackYun/releases/download/v0.5.0/jackyun-web-0.5.0.tar.gz" target="_blank" rel="noreferrer">下载 Web 自托管包 (v0.5.0)</a>
+          <a class="btn btn-ghost" href="/dashboard">立即在线体验</a>
+        </div>
+      </div>
+      <div class="feat-grid">
+        <div class="feat-card">
+          <strong>单包开箱即用</strong>
+          <span>jackyun-web-0.5.0.tar.gz 内含完整构建产物，支持 Windows / Linux / macOS / Docker。</span>
+        </div>
+        <div class="feat-card">
+          <strong>全端添加至主屏幕 (PWA)</strong>
+          <span>在 iOS / iPadOS / Android / 桌面浏览器一键安装为独立全屏应用。</span>
+        </div>
+        <div class="feat-card">
+          <strong>共享核心本地引擎</strong>
+          <span>完整复用 SQLite WAL + FTS5、统一备份格式与 GitHub 官方插件市场。</span>
+        </div>
+        <div class="feat-card">
+          <strong>可选访问口令保护</strong>
+          <span>支持 JACKYUN_WEB_PASSCODE 环境变量一键开启远程登录鉴权。</span>
+        </div>
+      </div>
+    </article>
+
+    <!-- 7. JackYun Watch -->
+    <article id="watch" class="product-row">
+      <div class="row-left">
+        <div class="row-head">
+          <div class="row-icon c-cyan">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"/><path d="M12 9v3l2 1M9 3h6l1 3H8l1-3zM9 21h6l1-3H8l1 3z"/></svg>
+          </div>
+          <div class="row-meta">
+            <h2>JackYun Watch 手表端</h2>
+            <span class="ver-pill c-cyan">Wear OS / HUAWEI WATCH 4 · v3.4.0</span>
+          </div>
+        </div>
+        <p class="row-desc">专为圆屏 OLED 打造的腕上学习与遥控终端，把下节课程倒计时、离线公式与 Mac 局域网遥控带到手腕。</p>
+        <div class="row-actions">
+          <a class="btn btn-primary" href="https://github.com/YunfanShi/JackYun-Watch/releases" target="_blank" rel="noreferrer">查看 Watch v3.4.0</a>
+          <a class="btn btn-ghost" href="/settings/watch">手表端同步设置</a>
+        </div>
+      </div>
+      <div class="feat-grid">
+        <div class="feat-card">
+          <strong>Obsidian Glass OLED 圆屏 UI</strong>
+          <span>纯黑高对比圆屏设计，抬腕即看下节课程、教室号与逐秒倒计时。</span>
+        </div>
+        <div class="feat-card">
+          <strong>Mac Platform Mesh 局域网遥控</strong>
+          <span>直连 Mac :45820 网关，抬腕切歌、暂停音乐、一键启动深度专注守护。</span>
+        </div>
+        <div class="feat-card">
+          <strong>精准上下课系统闹钟</strong>
+          <span>离线写入系统级精确闹钟，脱离手机依然准点震动提醒。</span>
+        </div>
+        <div class="feat-card">
+          <strong>离线 KaTeX 公式 &amp; AI 问答</strong>
+          <span>支持本地渲染数学公式、CUE 随身复习、流式 AI 问答与原生书架阅读。</span>
+        </div>
+      </div>
+    </article>
   </main>
 
-  <footer><span>© 2026 JackYun</span><span>Designed for focus. Built for your own pace.</span><a href="/settings">返回设置 ↗</a></footer>
-
-  <div class="modal" id="install-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-card"><h4 id="modal-title">安装 JackYun PWA</h4><div id="modal-content"></div><button class="button secondary" id="close-modal" type="button">关闭</button></div></div>
-
-  <script>
-    if ('serviceWorker' in navigator && window.isSecureContext) { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function (error) { console.error('[PWA] 注册失败', error); }); }
-    let deferredInstallPrompt = null;
-    const installButtons = [document.getElementById('install-pwa'), ...document.querySelectorAll('[data-install-pwa]')];
-    const installStatus = document.getElementById('install-status');
-    const modal = document.getElementById('install-modal');
-    const modalContent = document.getElementById('modal-content');
-    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
-    function openInstructions() {
-      const ua = navigator.userAgent;
-      const isAndroid = /Android/.test(ua);
-      const isEdge = /Edg(?:e|A|iOS)?\//.test(ua);
-      const isSafari = /Safari/.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|FxiOS/.test(ua);
-      const copy = !window.isSecureContext
-        ? '<p>安装需要 HTTPS。请使用正式网站的 HTTPS 地址后重试。</p>'
-        : isIos
-        ? '<p>iPhone / iPad：</p><ol><li>在浏览器的分享菜单中查找“添加到主屏幕”</li><li>如 Chrome / Edge 没有此选项，请用 Safari 打开同一网址，再点击“分享” → “添加到主屏幕”</li><li>如果显示“作为网页 App 打开”，请保持开启，再点击“添加”</li><li>从主屏幕图标启动 JackYun，减少浏览器工具栏占用</li></ol>'
-        : isSafari
-        ? '<p>Mac Safari（macOS Sonoma 14 或更新版本）：</p><ol><li>打开“文件”或分享菜单</li><li>选择“添加到程序坞”</li><li>点击“添加”，从程序坞启动 JackYun</li></ol><p>较旧的 macOS 可用 Chrome 或 Edge 安装。</p>'
-        : isAndroid
-        ? '<p>Android Chrome / Edge：</p><ol><li>打开浏览器 ⋮ 菜单</li><li>选择“安装应用”或“添加到主屏幕”，按提示安装</li><li>从主屏幕图标启动</li></ol><p>若暂未出现安装选项，请确认使用 HTTPS、退出无痕模式并刷新；浏览器可能尚未准备好安装提示。</p>'
-        : isEdge
-        ? '<p>电脑 Edge：</p><ol><li>点击地址栏的应用安装图标</li><li>或打开 ⋯ →“更多工具” →“应用” →“将此站点安装为应用”（部分版本直接显示“应用”菜单）</li><li>确认安装</li></ol>'
-        : '<p>电脑 Chrome：</p><ol><li>点击地址栏的安装图标</li><li>或打开 ⋮ →“投放、保存和分享” →“将网页安装为应用”</li><li>确认安装</li></ol><p>没有一键提示不代表网站不支持 PWA。菜单名称可能随浏览器版本变化；请使用 HTTPS 并退出无痕模式。</p>';
-      modalContent.innerHTML = copy;
-      modal.classList.add('open');
-    }
-
-    async function installPwa() {
-      if (standalone) { installStatus.textContent = 'JackYun 已经安装在这台设备上。'; return; }
-      if (!deferredInstallPrompt) { openInstructions(); return; }
-      const prompt = deferredInstallPrompt;
-      deferredInstallPrompt = null;
-      try {
-        await prompt.prompt();
-        const choice = await prompt.userChoice;
-        installStatus.textContent = choice.outcome === 'accepted' ? '已接受安装请求；完成后请从桌面或主屏幕启动。' : '安装已取消，你可以随时回来。';
-      } catch {
-        installStatus.textContent = '一键安装暂不可用，请按浏览器菜单中的安装方法操作。';
-        openInstructions();
-      }
-
-    }
-
-    addEventListener('beforeinstallprompt', function (event) { event.preventDefault(); deferredInstallPrompt = event; installStatus.textContent = '已经准备好安装到这台设备。'; });
-    addEventListener('appinstalled', function () { installStatus.textContent = '安装完成。请从桌面或主屏幕启动 JackYun。'; installButtons.forEach(function (button) { button.textContent = '已安装'; button.disabled = true; }); });
-    installButtons.forEach(function (button) { button.addEventListener('click', installPwa); });
-    document.getElementById('close-modal').addEventListener('click', function () { modal.classList.remove('open'); });
-    modal.addEventListener('click', function (event) { if (event.target === modal) modal.classList.remove('open'); });
-    addEventListener('keydown', function (event) { if (event.key === 'Escape') modal.classList.remove('open'); });
-
-    if (standalone) { installStatus.textContent = '已安装 · 当前正在独立应用中运行'; installButtons.forEach(function (button) { button.textContent = '已安装'; button.disabled = true; }); }
-
-    (function wireMultiPlatformLinks() {
-      const repoBase = 'https://github.com/YunfanShi/JackYun';
-      const ver = '0.5.0';
-      const setHref = function (id, url) { const el = document.getElementById(id); if (el) el.href = url; };
-      setHref('macos-dmg-download', repoBase + '/releases/download/v' + ver + '/JackYun-Desktop-' + ver + '-macos-arm64.dmg');
-      setHref('web-tarball-download', repoBase + '/releases/download/v' + ver + '/jackyun-web-' + ver + '.tar.gz');
-      setHref('android-apk-download', repoBase + '/releases/download/v' + ver + '/JackYun-Android-' + ver + '-universal.apk');
-      setHref('github-releases-link', repoBase + '/releases/latest');
-      setHref('android-docs-link', repoBase + '/tree/main/android');
-      if (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') {
-        document.querySelectorAll('a[target="_blank"]').forEach(function (a) { a.removeAttribute('target'); });
-      }
-    })();
-
-    fetch('/downloads/companion-release.json').then(function (response) { return response.ok ? response.json() : null; }).then(function (release) {
-      if (!release) return;
-      const version = String(release.previewVersion || release.version || '');
-      if (version) document.getElementById('companion-version').textContent = version;
-      if (release.previewZip) document.getElementById('companion-download').href = release.previewZip;
-      if (release.signedCrx) document.getElementById('stable-download').href = release.signedCrx;
-    }).catch(function () {});
-
-    if ('IntersectionObserver' in window) {
-      const observer = new IntersectionObserver(function (entries) { entries.forEach(function (entry) { if (entry.isIntersecting) { entry.target.classList.add('visible'); observer.unobserve(entry.target); } }); }, { threshold: .02, rootMargin: '0px 0px 12% 0px' });
-      document.querySelectorAll('.reveal').forEach(function (element) { observer.observe(element); });
-    } else {
-      document.querySelectorAll('.reveal').forEach(function (element) { element.classList.add('visible'); });
-    }
-  </script>
+  <footer>
+    <span>JackYun Product Family · Desktop v0.5.0 · Companion v2.8.0 · Watch v3.4.0</span>
+    <div style="display:flex;gap:18px;">
+      <a href="/dashboard">返回工作台</a>
+      <a href="https://github.com/YunfanShi/JackYun" target="_blank" rel="noreferrer">GitHub</a>
+      <a href="https://github.com/YunfanShi/JackYun/releases" target="_blank" rel="noreferrer">Releases</a>
+    </div>
+  </footer>
 </body>
 </html>
