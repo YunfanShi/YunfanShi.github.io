@@ -1574,11 +1574,38 @@ let cueQuizPullInFlight = false;
 
 async function deliverCueQuizToChatGpt(job, preferredTabId) {
   let targetTab = null;
+  let pinnedChat = null;
+  try {
+    const stored = await local.get(['jy_cue_pinned_chat_v1']);
+    if (stored?.jy_cue_pinned_chat_v1?.chatId) {
+      pinnedChat = stored.jy_cue_pinned_chat_v1;
+    }
+  } catch { /* ignore storage read error */ }
+
+  const pinnedUrl = pinnedChat?.chatId ? `https://chatgpt.com/c/${pinnedChat.chatId}` : '';
+
+  const waitForTabComplete = (tabId, timeoutMs = 10_000) => new Promise((resolve) => {
+    const deadline = Date.now() + timeoutMs;
+    const check = () => {
+      chrome.tabs.get(tabId, (tab) => {
+        if (chrome.runtime.lastError || !tab || tab.status === 'complete' || Date.now() > deadline) {
+          resolve(tab || null);
+          return;
+        }
+        setTimeout(check, 250);
+      });
+    };
+    setTimeout(check, 400);
+  });
+
   if (job.mode !== 'force-new') {
     const tabs = await chrome.tabs.query({ url: ['https://chatgpt.com/*'] });
     const readyTabs = tabs.filter((t) => t.status === 'complete' && !/^\s*chatgpt\.com\s*$/i.test(String(t.title || '')));
     const pool = readyTabs.length ? readyTabs : tabs;
-    if (pool.length) {
+    if (pinnedChat?.chatId && pool.length) {
+      targetTab = pool.find((t) => String(t.url || '').includes(`/c/${pinnedChat.chatId}`)) || null;
+    }
+    if (!targetTab && pool.length) {
       targetTab =
         (Number.isInteger(preferredTabId) ? pool.find((t) => t.id === preferredTabId) : null) ||
         pool.find((t) => t.active && t.lastAccessed) ||
@@ -1586,23 +1613,16 @@ async function deliverCueQuizToChatGpt(job, preferredTabId) {
     }
   }
   if (!targetTab) {
-    targetTab = await chrome.tabs.create({ url: 'https://chatgpt.com/', active: true });
-    await new Promise((resolve) => {
-      const deadline = Date.now() + 10_000;
-      const check = () => {
-        chrome.tabs.get(targetTab.id, (tab) => {
-          if (chrome.runtime.lastError || !tab || tab.status === 'complete' || Date.now() > deadline) {
-            resolve();
-            return;
-          }
-          setTimeout(check, 250);
-        });
-      };
-      setTimeout(check, 400);
-    });
+    targetTab = await chrome.tabs.create({ url: (job.mode !== 'force-new' && pinnedUrl) ? pinnedUrl : 'https://chatgpt.com/', active: true });
+    await waitForTabComplete(targetTab.id);
   } else {
     try {
-      await chrome.tabs.update(targetTab.id, { active: true });
+      if (job.mode !== 'force-new' && pinnedUrl && !String(targetTab.url || '').includes(`/c/${pinnedChat.chatId}`)) {
+        await chrome.tabs.update(targetTab.id, { url: pinnedUrl, active: true });
+        await waitForTabComplete(targetTab.id);
+      } else {
+        await chrome.tabs.update(targetTab.id, { active: true });
+      }
       if (Number.isInteger(targetTab.windowId)) {
         await chrome.windows.update(targetTab.windowId, { focused: true }).catch(() => {});
       }
@@ -1625,6 +1645,27 @@ async function deliverCueQuizToChatGpt(job, preferredTabId) {
     await new Promise((r) => setTimeout(r, 350));
   }
 
+  // Refresh latest tab URL (in case ChatGPT created a /c/<id> URL) and auto-bind if none pinned yet
+  let finalTabUrl = targetTab?.url || 'https://chatgpt.com/';
+  try {
+    const latestTab = await chrome.tabs.get(targetTab.id);
+    if (latestTab?.url) finalTabUrl = latestTab.url;
+    if (delivered && !pinnedChat?.chatId && latestTab?.url) {
+      const m = String(latestTab.url).match(/\/c\/([a-zA-Z0-9_-]{6,})/);
+      if (m) {
+        const autoTitle = String(latestTab.title || '').replace(/\s*[-|–]\s*ChatGPT\s*$/i, '').trim() || 'CUE 专属复习对话';
+        await local.set({
+          jy_cue_pinned_chat_v1: {
+            chatId: m[1],
+            url: `https://chatgpt.com/c/${m[1]}`,
+            title: autoTitle,
+            savedAt: Date.now(),
+          },
+        }).catch(() => {});
+      }
+    }
+  } catch { /* ignore tab inspect error */ }
+
   try {
     await fetch(`${DESKTOP_LOCAL_BASE}/companion/cue-quiz/ack`, {
       method: 'POST',
@@ -1632,7 +1673,7 @@ async function deliverCueQuizToChatGpt(job, preferredTabId) {
       body: JSON.stringify({
         seq: job.seq,
         ok: delivered,
-        tabUrl: targetTab?.url || 'https://chatgpt.com/',
+        tabUrl: finalTabUrl,
         error: delivered ? '' : lastError,
       }),
     });

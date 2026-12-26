@@ -349,8 +349,13 @@
       if (!rect || (!rect.width && !rect.height)) return;
       ensureSelectionBar();
       selBarHost._setText(text);
-      selBarHost.style.top = `${Math.max(12, rect.top - 42)}px`;
-      selBarHost.style.left = `${Math.min(window.innerWidth - 280, Math.max(12, rect.left + rect.width / 2 - 120))}px`;
+      // Place below the selection by default so we never cover ChatGPT's native "Ask ChatGPT" button above the text.
+      // Only flip above if near the bottom of the viewport, leaving extra clearance (~82px) above ChatGPT's native pill.
+      const preferBelowTop = rect.bottom + 10;
+      const fitsBelow = preferBelowTop + 44 <= window.innerHeight - 12;
+      const topPos = fitsBelow ? preferBelowTop : Math.max(12, rect.top - 84);
+      selBarHost.style.top = `${topPos}px`;
+      selBarHost.style.left = `${Math.min(window.innerWidth - 290, Math.max(12, rect.left + rect.width / 2 - 135))}px`;
       selBarHost.style.display = 'block';
     }, 10);
   });
@@ -913,13 +918,196 @@
     else if (activeTab === 'outline') renderOutlineToolsTab();
   }
 
+  const PINNED_CUE_CHAT_KEY = 'jy_cue_pinned_chat_v1';
+  let pinnedCueChat = null;
+  let editingPinnedTitle = false;
+
+  function getCurrentChatIdFromLocation() {
+    try {
+      const m = String(location.pathname || '').match(/\/c\/([a-zA-Z0-9_-]{6,})/);
+      return m ? m[1] : '';
+    } catch {
+      return '';
+    }
+  }
+
+  function getCurrentChatDisplayTitle() {
+    try {
+      const clean = String(document.title || '').replace(/\s*[-|–]\s*ChatGPT\s*$/i, '').trim();
+      return clean || 'CUE 专属复习对话';
+    } catch {
+      return 'CUE 专属复习对话';
+    }
+  }
+
+  function loadPinnedCueChat(cb) {
+    try {
+      if (chrome?.storage?.local) {
+        chrome.storage.local.get([PINNED_CUE_CHAT_KEY], (res) => {
+          pinnedCueChat = res?.[PINNED_CUE_CHAT_KEY]?.chatId ? res[PINNED_CUE_CHAT_KEY] : null;
+          if (typeof cb === 'function') cb(pinnedCueChat);
+        });
+        return;
+      }
+    } catch {}
+    if (typeof cb === 'function') cb(pinnedCueChat);
+  }
+
+  function savePinnedCueChat(record, cb) {
+    pinnedCueChat = record;
+    try {
+      if (chrome?.storage?.local) {
+        if (record) {
+          chrome.storage.local.set({ [PINNED_CUE_CHAT_KEY]: record }, () => { if (typeof cb === 'function') cb(); });
+        } else {
+          chrome.storage.local.remove([PINNED_CUE_CHAT_KEY], () => { if (typeof cb === 'function') cb(); });
+        }
+        return;
+      }
+    } catch {}
+    if (typeof cb === 'function') cb();
+  }
+
+  loadPinnedCueChat();
+
   function renderCueTab() {
     const body = cockpitShadow.querySelector('.body');
     body.innerHTML = '';
 
-    // 1. Live AI-Batch Session Card (replaces the old floating HUD seamlessly!)
+    // 0. Dedicated CUE ChatGPT Thread Manager (ID + Rename + Jump)
+    const curChatId = getCurrentChatIdFromLocation();
     const st = liveCueBridge.state;
     const isBatch = st?.active && st.sessionMode === 'ai-batch' && Array.isArray(st.batchItems) && st.batchItems.length > 0;
+    if (isBatch && curChatId && !pinnedCueChat?.chatId) {
+      savePinnedCueChat({
+        chatId: curChatId,
+        url: `https://chatgpt.com/c/${curChatId}`,
+        title: getCurrentChatDisplayTitle(),
+        savedAt: Date.now(),
+      });
+    }
+
+    const threadCard = document.createElement('div');
+    threadCard.className = 'card';
+    threadCard.style.cssText = 'padding:9px 10px;margin-bottom:8px;';
+    const onPinnedThread = Boolean(pinnedCueChat?.chatId && curChatId && pinnedCueChat.chatId === curChatId);
+    const shortId = pinnedCueChat?.chatId ? `#${pinnedCueChat.chatId.slice(0, 8)}` : (curChatId ? `#${curChatId.slice(0, 8)}` : '新对话');
+
+    const threadHead = document.createElement('div');
+    threadHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;';
+    threadHead.innerHTML = `
+      <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+        <span style="width:7px;height:7px;border-radius:999px;flex-shrink:0;background:${onPinnedThread ? '#10b981' : pinnedCueChat?.chatId ? '#f59e0b' : '#71717a'};"></span>
+        <span style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(pinnedCueChat?.title || '专属 CUE 对话（未绑定）')}</span>
+      </div>
+      <span style="font-size:9.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;opacity:0.65;flex-shrink:0;">${escapeHtml(shortId)}</span>
+    `;
+    threadCard.appendChild(threadHead);
+
+    if (editingPinnedTitle && pinnedCueChat?.chatId) {
+      const editRow = document.createElement('div');
+      editRow.style.cssText = 'display:flex;gap:5px;margin-bottom:6px;';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.value = pinnedCueChat.title || '';
+      input.placeholder = '输入专属对话名称（如：CS + 物理 CUE）';
+      input.style.cssText = 'flex:1;min-width:0;padding:4px 8px;border-radius:8px;border:1px solid rgba(128,128,128,0.3);background:transparent;color:inherit;font-size:11px;outline:none;';
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'btn primary';
+      saveBtn.style.cssText = 'padding:3px 9px;font-size:10.5px;';
+      saveBtn.textContent = '保存';
+      const commitRename = () => {
+        const nextTitle = input.value.trim() || 'CUE 专属复习对话';
+        editingPinnedTitle = false;
+        savePinnedCueChat({ ...pinnedCueChat, title: nextTitle, savedAt: Date.now() }, () => {
+          showToast(`已重命名专属对话：${nextTitle}`);
+          renderCueTab();
+        });
+      };
+      saveBtn.addEventListener('click', commitRename);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commitRename(); }
+        if (e.key === 'Escape') { editingPinnedTitle = false; renderCueTab(); }
+      });
+      editRow.appendChild(input);
+      editRow.appendChild(saveBtn);
+      threadCard.appendChild(editRow);
+      setTimeout(() => input.focus(), 20);
+    }
+
+    const threadActions = document.createElement('div');
+    threadActions.style.cssText = 'display:flex;flex-wrap:wrap;gap:5px;align-items:center;';
+
+    if (curChatId && !onPinnedThread) {
+      const bindBtn = document.createElement('button');
+      bindBtn.type = 'button';
+      bindBtn.className = 'btn primary';
+      bindBtn.style.cssText = 'padding:3px 8px;font-size:10.5px;';
+      bindBtn.textContent = pinnedCueChat?.chatId ? '改绑此对话' : '绑定当前对话';
+      bindBtn.addEventListener('click', () => {
+        const title = getCurrentChatDisplayTitle();
+        savePinnedCueChat({
+          chatId: curChatId,
+          url: `https://chatgpt.com/c/${curChatId}`,
+          title,
+          savedAt: Date.now(),
+        }, () => {
+          showToast(`已绑定专属 CUE 对话 (${curChatId.slice(0, 8)})`);
+          renderCueTab();
+        });
+      });
+      threadActions.appendChild(bindBtn);
+    } else if (!curChatId && !pinnedCueChat?.chatId) {
+      const tip = document.createElement('span');
+      tip.style.cssText = 'font-size:10.5px;opacity:0.65;';
+      tip.textContent = '发一条消息生成对话 ID 后可自动绑定，后续复习固定回到同一线程';
+      threadActions.appendChild(tip);
+    }
+
+    if (pinnedCueChat?.chatId && !onPinnedThread) {
+      const jumpBtn = document.createElement('button');
+      jumpBtn.type = 'button';
+      jumpBtn.className = 'btn';
+      jumpBtn.style.cssText = 'padding:3px 8px;font-size:10.5px;';
+      jumpBtn.textContent = '跳回专属对话';
+      jumpBtn.addEventListener('click', () => {
+        location.href = pinnedCueChat.url || `https://chatgpt.com/c/${pinnedCueChat.chatId}`;
+      });
+      threadActions.appendChild(jumpBtn);
+    }
+
+    if (pinnedCueChat?.chatId) {
+      const renBtn = document.createElement('button');
+      renBtn.type = 'button';
+      renBtn.className = 'btn';
+      renBtn.style.cssText = 'padding:3px 8px;font-size:10.5px;';
+      renBtn.textContent = editingPinnedTitle ? '取消' : '重命名';
+      renBtn.addEventListener('click', () => {
+        editingPinnedTitle = !editingPinnedTitle;
+        renderCueTab();
+      });
+      threadActions.appendChild(renBtn);
+
+      const unbindBtn = document.createElement('button');
+      unbindBtn.type = 'button';
+      unbindBtn.className = 'btn';
+      unbindBtn.style.cssText = 'padding:3px 8px;font-size:10.5px;opacity:0.75;';
+      unbindBtn.textContent = '解绑';
+      unbindBtn.addEventListener('click', () => {
+        editingPinnedTitle = false;
+        savePinnedCueChat(null, () => {
+          showToast('已解绑专属 CUE 对话');
+          renderCueTab();
+        });
+      });
+      threadActions.appendChild(unbindBtn);
+    }
+
+    threadCard.appendChild(threadActions);
+    body.appendChild(threadCard);
+
+    // 1. Live AI-Batch Session Card (replaces the old floating HUD seamlessly!)
     if (isBatch) {
       const items = st.batchItems;
       const ratedCount = items.filter((it) => it.ratedGrade >= 1 && it.ratedGrade <= 4).length;
