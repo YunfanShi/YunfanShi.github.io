@@ -1207,7 +1207,7 @@ function setupContextMenus() {
     });
     chrome.contextMenus.create({
       id: 'jy-launch-scanner',
-      title: '启动 JackYun Scanner 4K 扫描仪',
+      title: '启动 JackYun Scanner',
       contexts: ['page'],
     });
     chrome.contextMenus.create({
@@ -1471,6 +1471,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     if (message.type === 'CUE_QUIZ_PULL') return pullCueQuizFromDesktop(sender.tab?.id);
     if (message.type === 'CUE_QUIZ_COMMAND') return sendCueQuizCommandToDesktop(message.payload || {}, sender.tab?.id);
+    if (message.type === 'CUE_QUIZ_SYNC_STATE') {
+      try {
+        const res = await fetch(`${DESKTOP_LOCAL_BASE}/companion/cue-quiz/sync-state`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-JackYun-Companion': '1' },
+          body: JSON.stringify(message.payload || {}),
+        });
+        return await res.json().catch(() => ({ ok: res.ok }));
+      } catch {
+        return { ok: false };
+      }
+    }
     if (message.type === 'STUDY_CONTEXT_FETCH') {
       const res = await fetch(`${DESKTOP_LOCAL_BASE}/companion/study-context`, {
         headers: { 'X-JackYun-Companion': '1' },

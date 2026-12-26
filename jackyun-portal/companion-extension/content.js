@@ -1708,6 +1708,8 @@
           subjectName: c.subjectName || '',
           unit: c.unit || '',
           prompt: c.prompt || '',
+          ...(c.subtitle ? { subtitle: c.subtitle } : {}),
+          ...(c.answer ? { answer: c.answer } : {}),
           ...(Array.isArray(c.markingPoints) && c.markingPoints.length ? { markingPoints: c.markingPoints.slice(0, 6) } : {}),
         }));
         const cardsBlock = picked.map((c, i) => {
@@ -1765,6 +1767,22 @@
         };
         ensureChatGptCueHud();
         renderBatchHud();
+        // Sync standalone batch to JackYun Desktop so right-hand /float/feynman mirrors it immediately
+        try {
+          chrome.runtime.sendMessage({
+            type: 'CUE_QUIZ_SYNC_STATE',
+            payload: {
+              active: true,
+              sessionMode: 'ai-batch',
+              batchNumber: batchNum,
+              subjectName: cueHudState.subjectName,
+              unit: cueHudState.unit,
+              batchItems,
+              activeCodes: batchItems.slice(0, 2).map((b) => b.code),
+              remainingCount: cueHudState.remainingCount,
+            },
+          })?.catch?.(() => {});
+        } catch {}
         void quickSendInChatGpt(promptText);
       } else if (d.action === 'pull-state') {
         broadcastCueStateToWorkspace();
@@ -2018,12 +2036,43 @@
     }).filter(Boolean);
   }
 
+  let lastSyncedActiveCodesSig = '';
+  function syncActiveWaveCodesToDesktop(text) {
+    if (!cueHudState?.active || !Array.isArray(cueHudState.batchItems) || cueHudState.batchItems.length === 0) return;
+    const validCodes = new Set(cueHudState.batchItems.map((b) => String(b.code || '').toUpperCase()).filter(Boolean));
+    if (validCodes.size === 0) return;
+    // Strip [[JY: ...]] sync lines before detecting which questions ChatGPT is currently asking
+    const prose = String(text || '').replace(/\[\[\s*JY\s*:[^\]]+\]\]/gi, '');
+    const mentioned = [];
+    for (const m of prose.matchAll(/\b([BS]\d+-\d+)\b/gi)) {
+      const code = m[1].toUpperCase();
+      if (validCodes.has(code) && !mentioned.includes(code)) mentioned.push(code);
+    }
+    if (mentioned.length === 0) return;
+    // If ChatGPT both graded older cards AND introduced new unrated cards, focus the unrated wave
+    const unratedMentioned = mentioned.filter((code) => {
+      const item = cueHudState.batchItems.find((b) => String(b.code || '').toUpperCase() === code);
+      return item && !(item.ratedGrade >= 1 && item.ratedGrade <= 4);
+    });
+    const activeCodes = (unratedMentioned.length > 0 ? unratedMentioned : mentioned).slice(0, 6);
+    const sig = activeCodes.join(',');
+    if (sig === lastSyncedActiveCodesSig) return;
+    lastSyncedActiveCodesSig = sig;
+    try {
+      chrome.runtime.sendMessage({
+        type: 'CUE_QUIZ_SYNC_STATE',
+        payload: { activeCodes },
+      })?.catch?.(() => {});
+    } catch {}
+  }
+
   function scanChatGptCueFeedback(force = false) {
     if (host !== 'chatgpt.com' || !cueHudState?.active) return false;
     const texts = latestChatGptAssistantTexts();
     const text = texts.at(-1) || '';
     if (!text) return false;
     prettifySyncTagsInChatGpt();
+    syncActiveWaveCodesToDesktop(text);
     if (!force && text === cueHudLastScannedReply) return false;
     cueHudLastScannedReply = text;
 
