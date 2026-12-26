@@ -546,17 +546,32 @@
     if (!model) return { ok: true, selected: '' };
     const result = await listWebModels(true);
     const normalizedModel = model.toLocaleLowerCase().replace(/\s+/g, ' ');
-    const option =
-      result.options.find((element) => modelLabel(element).toLocaleLowerCase().replace(/\s+/g, ' ') === normalizedModel) ||
-      result.options.find((element) => modelLabel(element).toLocaleLowerCase().replace(/\s+/g, ' ').includes(normalizedModel)) ||
-      result.options.find((element) => normalizedModel.includes(modelLabel(element).toLocaleLowerCase().replace(/\s+/g, ' ')));
+    const findMatch = (opts) =>
+      opts.find((element) => modelLabel(element).toLocaleLowerCase().replace(/\s+/g, ' ') === normalizedModel) ||
+      opts.find((element) => modelLabel(element).toLocaleLowerCase().replace(/\s+/g, ' ').includes(normalizedModel)) ||
+      opts.find((element) => normalizedModel.includes(modelLabel(element).toLocaleLowerCase().replace(/\s+/g, ' ')));
+
+    let option = findMatch(result.options);
+    // On ChatGPT, also expand "Older models" / "More models" submenu if not found at top level
+    if (!option && host === 'chatgpt.com') {
+      const subTrigger = [...document.querySelectorAll('[role="menuitem"], [role="option"], button')].find((el) =>
+        visible(el) && /(older models|more models|legacy models|更多模型|旧版模型)/i.test(String(el.textContent || ''))
+      );
+      if (subTrigger) {
+        subTrigger.dispatchEvent(new MouseEvent('pointerenter', { bubbles: true }));
+        subTrigger.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+        subTrigger.click();
+        await new Promise((r) => setTimeout(r, 260));
+        option = findMatch(visibleModelOptions());
+      }
+    }
     if (!option) {
       if (pickerOpen(result.trigger)) result.trigger.click();
       throw new Error(`当前账号没有模型“${model}”`);
     }
     if (option.getAttribute('aria-checked') !== 'true' && option.getAttribute('aria-selected') !== 'true' && option.getAttribute('data-state') !== 'checked' && option.checked !== true) option.click();
     else if (pickerOpen(result.trigger)) result.trigger.click();
-    await new Promise((resolve) => setTimeout(resolve, 180));
+    await new Promise((resolve) => setTimeout(resolve, 200));
     return { ok: true, selected: model };
   }
 
@@ -574,9 +589,9 @@
         const active = btn.getAttribute('aria-pressed') === 'true' || btn.getAttribute('data-active') === 'true' || /active|selected|checked|rgb\(77,\s*107,\s*254\)/i.test(`${btn.className || ''} ${getComputedStyle(btn).color || ''}`);
         if (wantThinking !== active) btn.click();
         await new Promise((r) => setTimeout(r, 120));
-        return { ok: true, effort };
+        return { ok: true, applied: true, effort };
       }
-      return { ok: true, skipped: true };
+      return { ok: true, applied: false, skipped: true };
     }
 
     // Claude: toggle Extended thinking button if present
@@ -588,42 +603,44 @@
         const active = btn.getAttribute('aria-pressed') === 'true' || btn.getAttribute('data-state') === 'on' || btn.getAttribute('aria-checked') === 'true';
         if (wantThinking !== active) btn.click();
         await new Promise((r) => setTimeout(r, 120));
-        return { ok: true, effort };
+        return { ok: true, applied: true, effort };
       }
-      return { ok: true, skipped: true };
+      return { ok: true, applied: false, skipped: true };
     }
 
-    // ChatGPT: try composer thinking/effort pill or slider if visible
+    // ChatGPT: support both standalone effort pill AND combined composer pill (e.g. "6.2 Sol Medium")
     if (host === 'chatgpt.com') {
       const targetWords =
         effort === 'off'
-          ? /(instant|off|fast|极速)/i
+          ? /(instant|off|fast|极速|关闭)/i
           : effort === 'low'
-            ? /(low|light|standard|轻度)/i
+            ? /(low|light|轻度)/i
             : effort === 'medium'
-              ? /(medium|standard|balanced|中度)/i
-              : /(high|extended|heavy|pro|深度)/i;
+              ? /(medium|standard|balanced|中度|标准)/i
+              : /(high|extended|heavy|pro|max|深度)/i;
       const trigger = [...document.querySelectorAll('button, [role="button"]')].find((el) =>
-        visible(el) && el.closest('form') && /(instant|thinking|light|standard|extended|heavy|low|medium|high|思考)/i.test(`${el.textContent || ''} ${el.getAttribute('aria-label') || ''}`)
+        visible(el) && (el.closest('form') || el.closest('[data-testid*="composer"]')) &&
+        /(instant|thinking|light|standard|extended|heavy|low|medium|high|sol|astra|terra|luna|gpt|思考)/i.test(`${el.textContent || ''} ${el.getAttribute('aria-label') || ''}`)
       );
       if (trigger) {
         if (!targetWords.test(trigger.textContent || '')) {
           trigger.click();
-          await new Promise((r) => setTimeout(r, 220));
-          const choice = [...document.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"], button')].find((el) =>
+          await new Promise((r) => setTimeout(r, 240));
+          const choice = [...document.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"], [role="radio"], button')].find((el) =>
             visible(el) && el !== trigger && targetWords.test(`${el.textContent || ''} ${el.getAttribute('aria-label') || ''}`)
           );
           if (choice) {
             choice.click();
-            await new Promise((r) => setTimeout(r, 150));
-          } else {
-            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            await new Promise((r) => setTimeout(r, 180));
+            return { ok: true, applied: true, effort };
           }
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          return { ok: true, applied: false, effort };
         }
-        return { ok: true, effort };
+        return { ok: true, applied: true, effort };
       }
     }
-    return { ok: true, skipped: true };
+    return { ok: true, applied: false, skipped: true };
   }
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

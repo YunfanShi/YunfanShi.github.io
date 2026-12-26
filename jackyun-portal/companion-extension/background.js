@@ -596,24 +596,38 @@ async function notifyAiStatus(portalTabId, payload, stage, detail, extra = {}) {
 async function waitForAiReply(tabId, baselineCount, baselineText, payload, portalTabId) {
   let previous = '';
   let stablePolls = 0;
+  let lastStreamPushAt = 0;
   const preserveStructured = expectsStructuredAiResponse(payload.prompt);
-  for (let attempt = 0; attempt < 300; attempt += 1) {
-    await delay(1000);
+  // Poll every 350ms for real-time live streaming into JackYun Desktop (~105s max)
+  for (let attempt = 0; attempt < 600; attempt += 1) {
+    await delay(350);
     const state = await chrome.tabs.sendMessage(tabId, { type: 'AI_READ_RESPONSE', provider: payload.provider }).catch(() => null);
     if (!state?.ok) {
-      if (attempt % 5 === 4) await notifyAiStatus(portalTabId, payload, 'waiting', `已等待 ${attempt + 1} 秒，正在重新连接 AI 页面…`);
+      if (attempt % 12 === 11) await notifyAiStatus(portalTabId, payload, 'waiting', `已等待 ${Math.round((attempt + 1) * 0.35)} 秒，正在重新连接 AI 页面…`);
       continue;
     }
     const text = selectAiResponseText(state, preserveStructured);
     const hasNewResponse = hasNewAiResponse(state, baselineCount, baselineText);
     if (!hasNewResponse) {
-      if (attempt % 5 === 4) await notifyAiStatus(portalTabId, payload, 'waiting', `已等待 ${attempt + 1} 秒；页面可见 ${Number(state.count || 0)} 条回复，最新 ${text.length} 个字符，正在识别新增内容…`);
+      if (attempt % 12 === 11) await notifyAiStatus(portalTabId, payload, 'waiting', `已等待 ${Math.round((attempt + 1) * 0.35)} 秒，等待模型开始输出…`);
       continue;
     }
-    stablePolls = text === previous && !state.busy ? stablePolls + 1 : 0;
+    const changed = text !== previous;
+    stablePolls = !changed && !state.busy ? stablePolls + 1 : 0;
     previous = text;
-    if (stablePolls >= 2) return text;
-    if (attempt % 5 === 0) await notifyAiStatus(portalTabId, payload, 'receiving', `已收到 ${text.length} 个字符，正在等待回复完成（${attempt + 1} 秒）…`);
+    // Push live partial reply every time text grows (throttled to ~300ms) for true word-by-word streaming
+    const now = Date.now();
+    if (text && (changed || now - lastStreamPushAt >= 1200)) {
+      lastStreamPushAt = now;
+      await notifyAiStatus(
+        portalTabId,
+        payload,
+        'receiving',
+        `流式接收中（${text.length} 字）…`,
+        { reply: text },
+      );
+    }
+    if (stablePolls >= 4) return text;
   }
   throw new Error('等待 AI 回复超时，请在手动模式中粘贴回复');
 }

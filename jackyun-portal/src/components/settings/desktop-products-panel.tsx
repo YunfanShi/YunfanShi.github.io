@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useLanguage } from '@/components/language-provider';
 
-const GITHUB_RELEASE_BASE = 'https://github.com/YunfanShi/JackYun/releases/download/v0.5.0';
+const GITHUB_RELEASE_BASE = 'https://github.com/YunfanShi/JackYun/releases/download/v0.5.2';
 const LIVE_PRODUCTS_URL = 'https://jackyun.top/products';
 
 interface ProductFeature {
@@ -36,7 +36,7 @@ const PRODUCTS: ProductEntry[] = [
     id: 'macos',
     shortLabelZh: 'Desktop',
     shortLabelEn: 'Desktop',
-    badge: 'macOS · v0.5.0',
+    badge: 'macOS · v0.5.2',
     tone: 'bg-blue-500/18 text-blue-400',
     icon: 'laptop_mac',
     titleZh: 'JackYun Desktop',
@@ -69,7 +69,7 @@ const PRODUCTS: ProductEntry[] = [
         descEn: 'Instant full-text search, synced lyrics/timetable island & 12 official plugins.',
       },
     ],
-    primaryHref: `${GITHUB_RELEASE_BASE}/JackYun-Desktop-0.5.0-macos-arm64.dmg`,
+    primaryHref: `${GITHUB_RELEASE_BASE}/JackYun-Desktop-0.5.2-macos-arm64.dmg`,
     primaryLabelZh: '下载 macOS DMG',
     primaryLabelEn: 'Download DMG',
     external: true,
@@ -162,7 +162,7 @@ const PRODUCTS: ProductEntry[] = [
     id: 'android',
     shortLabelZh: 'Android',
     shortLabelEn: 'Android',
-    badge: 'Android · v0.5.0',
+    badge: 'Android · v0.5.2',
     tone: 'bg-emerald-500/18 text-emerald-400',
     icon: 'android',
     titleZh: 'JackYun Android 客户端',
@@ -195,7 +195,7 @@ const PRODUCTS: ProductEntry[] = [
         descEn: 'Enforces HTTPS for public hosts and disables cloud auto-backup.',
       },
     ],
-    primaryHref: `${GITHUB_RELEASE_BASE}/JackYun-Android-0.5.0-universal.apk`,
+    primaryHref: `${GITHUB_RELEASE_BASE}/JackYun-Android-0.5.2-universal.apk`,
     primaryLabelZh: '下载 Android APK',
     primaryLabelEn: 'Download APK',
     external: true,
@@ -204,7 +204,7 @@ const PRODUCTS: ProductEntry[] = [
     id: 'companion',
     shortLabelZh: 'Companion',
     shortLabelEn: 'Companion',
-    badge: 'Chrome / Edge · v2.8.0',
+    badge: 'Chrome / Edge · v2.9.0',
     tone: 'bg-purple-500/18 text-purple-400',
     icon: 'extension',
     titleZh: 'JackYun Companion 扩展',
@@ -237,8 +237,8 @@ const PRODUCTS: ProductEntry[] = [
         descEn: '7 entertainment blocklists, 2s emergency bypass & SEIUE timetable bridge.',
       },
     ],
-    primaryHref: '/downloads/jackyun-companion-v2.8.0.zip',
-    primaryLabelZh: '下载 Companion v2.8.0',
+    primaryHref: '/downloads/jackyun-companion-v2.9.0.zip',
+    primaryLabelZh: '下载 Companion v2.9.0',
     primaryLabelEn: 'Download Extension',
     external: true,
   },
@@ -246,7 +246,7 @@ const PRODUCTS: ProductEntry[] = [
     id: 'pwa',
     shortLabelZh: 'Web / PWA',
     shortLabelEn: 'Web / PWA',
-    badge: 'Web / PWA · v0.5.0',
+    badge: 'Web / PWA · v0.5.2',
     tone: 'bg-amber-500/18 text-amber-400',
     icon: 'devices',
     titleZh: 'Web 自托管版 & PWA',
@@ -256,9 +256,9 @@ const PRODUCTS: ProductEntry[] = [
     features: [
       {
         titleZh: '跨平台单包自托管',
-        descZh: 'jackyun-web-0.5.0.tar.gz 一条命令启动，适配 Windows / Linux / Docker。',
+        descZh: 'jackyun-web-0.5.2.tar.gz 一条命令启动，适配 Windows / Linux / Docker。',
         titleEn: 'Single-Bundle Self-Host',
-        descEn: 'jackyun-web-0.5.0.tar.gz starts in one command on Linux/Windows/Docker.',
+        descEn: 'jackyun-web-0.5.2.tar.gz starts in one command on Linux/Windows/Docker.',
       },
       {
         titleZh: '全平台 PWA 主屏安装',
@@ -279,7 +279,7 @@ const PRODUCTS: ProductEntry[] = [
         descEn: 'Optional JACKYUN_WEB_PASSCODE gate for secure remote deployments.',
       },
     ],
-    primaryHref: `${GITHUB_RELEASE_BASE}/jackyun-web-0.5.0.tar.gz`,
+    primaryHref: `${GITHUB_RELEASE_BASE}/jackyun-web-0.5.2.tar.gz`,
     primaryLabelZh: '下载 Web 自托管包',
     primaryLabelEn: 'Download Web Bundle',
     external: true,
@@ -339,7 +339,7 @@ export default function DesktopProductsPanel() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/15 px-3 py-1 text-[11px] font-semibold text-indigo-300">
-              <span>JackYun Product Family · v0.5.0</span>
+              <span>JackYun Product Family · v0.5.2</span>
             </div>
             <h2 className="mt-2.5 text-xl font-bold tracking-tight text-[var(--foreground)] md:text-2xl">
               {isEn ? 'Helpful study tools, built across every device' : '同一个学习空间，横跨你的每一台设备'}

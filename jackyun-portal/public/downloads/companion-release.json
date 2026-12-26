@@ -1,9 +1,9 @@
 {
   "product": "JackYun Companion",
-  "version": "2.8.0",
-  "previewVersion": "2.8.0",
-  "previewZip": "/downloads/jackyun-companion-v2.8.0.zip",
-  "previewZipSha256": "dc599cc4d886d2c54630f2cebaee47fc56f31732e2d881de481392fbf1d965a4",
+  "version": "2.9.0",
+  "previewVersion": "2.9.0",
+  "previewZip": "/downloads/jackyun-companion-v2.9.0.zip",
+  "previewZipSha256": "3079702b2fc06bfc88e76251fbb2f16fc2fc0f0bb834689c2234b04577db661e",
   "status": "published",
   "updatedAt": "2026-12-26",
   "chromeWebStoreUrl": null,
@@ -13,8 +13,8 @@
   "oauthRedirectUri": "https://nlckikhapgbekdclakobfopdihiibafl.chromiumapp.org/oauth2",
   "developmentZip": "/downloads/jackyun-companion-dev-v1.0.0.zip",
   "sha256": "82b580dd4fa4a2afcb84dc3eb6b09c59bb76378bb8e2a614312f21b6bc143dcb",
-  "releaseZip": "/downloads/jackyun-companion-v2.8.0.zip",
-  "zipSha256": "dc599cc4d886d2c54630f2cebaee47fc56f31732e2d881de481392fbf1d965a4",
+  "releaseZip": "/downloads/jackyun-companion-v2.9.0.zip",
+  "zipSha256": "3079702b2fc06bfc88e76251fbb2f16fc2fc0f0bb834689c2234b04577db661e",
   "signedCrx": "/downloads/jackyun-companion-v1.1.0.crx",
   "crxSha256": "48854fea74fa5c340574ab99a85f3d025314812221490bf89052255dad5fbf30",
   "minimumBrowser": "Chrome/Edge with Manifest V3 and developer mode",
@@ -49,6 +49,6 @@
     "Windows 与 macOS 版 Chrome 不允许直接拖入本地 CRX；免开发者模式安装必须来自 Chrome Web Store。",
     "ZIP 可上传 Chrome Web Store，或解压后通过 chrome://extensions 的加载已解压扩展程序安装。"
   ],
-  "latestVersion": "2.8.0",
-  "latestZip": "/downloads/jackyun-companion-v2.8.0.zip"
+  "latestVersion": "2.9.0",
+  "latestZip": "/downloads/jackyun-companion-v2.9.0.zip"
 }
