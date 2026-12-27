@@ -1,5 +1,7 @@
 import { parseCueSourceFields, type CueSourceFields } from './cue-source.ts';
 import { parseCueDeepUnderstanding, validateCueTrainingEvidence, type CueDeepUnderstanding, type CueTrainingEvidence } from './cue-understanding.ts';
+import { parseCueExamples, type CueExample, type CueExampleKind } from './cue-examples.ts';
+export type { CueExample, CueExampleKind };
 import type { TimedPracticeRecord } from './timed-practice.ts';
 import type { PracticeFrequency } from './timed-practice.ts';
 import type { ExamDiagnosis } from './exam-diagnosis.ts';
@@ -12,6 +14,16 @@ import { cueContentSignature, difficultyFactors, difficultyLabels, effectiveCueD
 import type { QuestionAttempt } from './question-bank.ts';
 import type { CueSimilarityDecision } from './cue-similarity.ts';
 import { scheduleReview } from './review-schedule.ts';
+import {
+  computeBacklogRebalanceDates,
+  DEFAULT_CUE_FSRS_CONFIG,
+  isCueSnoozed,
+  isCueSuspended,
+  scheduleFsrsReview,
+  type CueFsrsConfig,
+  type FsrsGrade,
+  type FsrsReviewEvidence,
+} from './cue-fsrs.ts';
 
 export type ScheduleMode = 'term' | 'holiday';
 export type TimetableRole = 'primary' | 'temporary';
@@ -202,11 +214,52 @@ export interface StudyCue extends CueSourceFields {
   deepUnderstanding?: CueDeepUnderstanding;
   masteredIntervalDays?: number;
   reviewSkippedOn?: string;
+  /** Permanently archived / suspended from review ("too easy, no need to review"). */
+  reviewSuspended?: boolean;
+  /** Temporarily snoozed until YYYY-MM-DD (inclusive exclusive: hidden while today < snoozeUntil). */
+  snoozeUntil?: string;
+  /** FSRS forgetting-curve memory stability in days (time for retrievability to drop to 90%). */
+  fsrsStability?: number;
+  /** FSRS item difficulty in [1, 10]. */
+  fsrsDifficulty?: number;
+  /** FSRS total lapses (forgotten count). */
+  fsrsLapses?: number;
+  /** FSRS total review count. */
+  fsrsReps?: number;
+  /** Pre-today FSRS snapshot so same-day re-rating replaces today's judgment instead of stacking reps/lapses. */
+  fsrsTodayAnchor?: {
+    date: string;
+    stability: number;
+    difficulty: number;
+    lapses: number;
+    reps: number;
+    lastReviewedAt?: string;
+    status?: LearningStatus;
+  };
+  /** Consolidated weak points / missed marking points / AI coach error tags persisted across reviews. */
+  weakPoints?: Array<{
+    text: string;
+    source: 'answer-card' | 'ai-coach' | 'chatgpt' | 'manual';
+    updatedAt: string;
+    missCount: number;
+  }>;
   reviewImportant?: boolean;
   masterySignature?: string;
   userDifficulty?: CueDifficulty;
   aiAdvice?: CueAiAdvice;
   id: string;
+  /** Stable external ID from AI exchange / import so re-importing the same bundle matches as unchanged. */
+  externalId?: string;
+  /** Shared error/issue code linking this CUE with PQ (Problematic Questions). */
+  issueCode?: string;
+  /** Current step or sub-skill where the learner still gets stuck. */
+  stuckStep?: string;
+  /** Next verification prompt to test independent application/transfer. */
+  nextVerifyPrompt?: string;
+  /** Rolling average active focus time on this CUE card in seconds. */
+  avgFocusSeconds?: number;
+  /** Count of recorded active focus time samples for rolling average. */
+  focusSamples?: number;
   /** Content revision. Legacy Cues without this field are normalized to version 1 when loaded. */
   version?: number;
   subjectId: string;
@@ -221,6 +274,8 @@ export interface StudyCue extends CueSourceFields {
   choices?: string[];
   correctChoice?: number;
   markingPoints: string[];
+  /** Auxiliary worked examples, analogies, comparisons, or diagrams to clarify abstract prompts. */
+  examples?: CueExample[];
   status?: LearningStatus;
   intervalDays: number;
   easeFactor: number;
@@ -230,6 +285,8 @@ export interface StudyCue extends CueSourceFields {
   createdAt: string;
   updatedAt: string;
 }
+
+export type CueRecallMode = 'independent' | 'hinted' | 'after-explanation';
 
 export interface CueReview {
   trainingSessions?: Record<string, CueTrainingEvidence>;
@@ -249,6 +306,18 @@ export interface CueReview {
   practiceAttempts?: { status: LearningStatus; reviewedAt: string }[];
   sameDayWeak?: boolean;
   weakestStatus?: 'partial' | 'unclear';
+  /** Optional 4-grade FSRS rating recorded for this review (1=Again, 2=Hard, 3=Good, 4=Easy). */
+  fsrsGrade?: FsrsGrade;
+  /** Snapshot of the card's FSRS memory state before this review so in-session misclick corrections restore cleanly. */
+  priorFsrs?: { stability?: number; difficulty?: number; lapses?: number; reps?: number };
+  /** How independently the learner answered: independent (无提示做对), hinted (提示后做对), after-explanation (看完解析后重做对). */
+  recallMode?: CueRecallMode;
+  /** Active focused time spent on this CUE card in seconds (paused when blurred/away). */
+  focusSeconds?: number;
+  /** Optional snapshot of stuck step recorded during this review. */
+  stuckStep?: string;
+  /** Optional next verification question recorded during this review. */
+  nextVerifyPrompt?: string;
   /** Snapshot of the adaptive plan created by this review. Optional for legacy records. */
   intervalDays?: number;
   easeFactor?: number;
@@ -259,6 +328,18 @@ export interface CueAssessment {
   training?: CueTrainingEvidence;
   cueId: string;
   status: LearningStatus;
+  /** Optional 4-grade FSRS rating (1=Again, 2=Hard, 3=Good, 4=Easy). */
+  grade?: FsrsGrade;
+  /** Optional FSRS config override (e.g. user target retention). */
+  fsrsConfig?: CueFsrsConfig;
+  /** Recall independence mode for this assessment. */
+  recallMode?: CueRecallMode;
+  /** Active focused duration in seconds while studying this card. */
+  focusSeconds?: number;
+  /** Optional update to which step is still stuck. */
+  stuckStep?: string;
+  /** Optional update to next verification prompt. */
+  nextVerifyPrompt?: string;
   note?: string;
 }
 
@@ -268,6 +349,12 @@ export interface CueReviewPlan {
   streak: number;
   nextReviewDate: string;
   scheduleReason: string;
+  fsrsStability?: number;
+  fsrsDifficulty?: number;
+  fsrsLapses?: number;
+  fsrsReps?: number;
+  fsrsTodayAnchor?: StudyCue['fsrsTodayAnchor'];
+  isSameDayRegrade?: boolean;
 }
 
 export interface LearningTaskPreset {
@@ -376,6 +463,10 @@ export interface TaskCancellation {
 export interface CueCreateOperation extends CueSourceFields {
   deepUnderstanding?: CueDeepUnderstanding;
   action: 'create';
+  externalId?: string;
+  issueCode?: string;
+  stuckStep?: string;
+  nextVerifyPrompt?: string;
   subjectName?: string;
   unit: string;
   subsection?: string;
@@ -387,12 +478,17 @@ export interface CueCreateOperation extends CueSourceFields {
   choices?: string[];
   correctChoice?: number;
   markingPoints: string[];
+  examples?: CueExample[];
 }
 
 export interface CueUpdateOperation extends CueSourceFields {
   deepUnderstanding?: CueDeepUnderstanding;
   action: 'update';
   id: string;
+  externalId?: string;
+  issueCode?: string;
+  stuckStep?: string;
+  nextVerifyPrompt?: string;
   subjectName?: string;
   unit?: string;
   subsection?: string;
@@ -404,6 +500,7 @@ export interface CueUpdateOperation extends CueSourceFields {
   choices?: string[];
   correctChoice?: number;
   markingPoints?: string[];
+  examples?: CueExample[];
 }
 
 export type CueBulkOperation = CueCreateOperation | CueUpdateOperation;
@@ -432,6 +529,8 @@ export interface CueStudyDraft {
   practice?: CuePracticeState;
   /** Legacy per-Cue drafts retained so older saved sessions can be migrated into Cue memos. */
   writtenResponses?: Record<string, string>;
+  /** Cumulative active focus time per CUE (in seconds) preserved across skips and session resumes until committed on rating. */
+  focusSecondsByCue?: Record<string, number>;
   updatedAt: string;
 }
 
@@ -1101,7 +1200,8 @@ export function parseCueBulkImport(value: unknown): CueBulkImport {
       const markingPoints = Array.isArray(operation.markingPoints)
         ? operation.markingPoints.map((item) => requiredText(item, `第 ${index + 1} 条创建操作的 marking point`, 300)).slice(0, 12)
         : [];
-      return { ...parseCueSourceFields(operation), ...(operation.deepUnderstanding !== undefined ? {deepUnderstanding:parseCueDeepUnderstanding(operation.deepUnderstanding)} : {}), action: 'create', ...(subjectName ? { subjectName } : {}), unit, prompt, ...(subtitle ? { subtitle } : {}), ...(answer ? { answer } : {}), type, display, ...(choices.length ? { choices, correctChoice } : {}), markingPoints };
+      const examples = operation.examples !== undefined ? parseCueExamples(operation.examples) : undefined;
+      return { ...parseCueSourceFields(operation), ...(operation.deepUnderstanding !== undefined ? {deepUnderstanding:parseCueDeepUnderstanding(operation.deepUnderstanding)} : {}), ...(examples !== undefined ? { examples } : {}), action: 'create', ...(subjectName ? { subjectName } : {}), unit, prompt, ...(subtitle ? { subtitle } : {}), ...(answer ? { answer } : {}), type, display, ...(choices.length ? { choices, correctChoice } : {}), markingPoints };
     }
     const update = operation;
     const id = requiredText(update.id, `第 ${index + 1} 条补充的 id`, 120);
@@ -1123,7 +1223,8 @@ export function parseCueBulkImport(value: unknown): CueBulkImport {
     const choices = Array.isArray(update.choices) ? update.choices.map((item) => requiredText(item, `第 ${index + 1} 条补充的选项`, 500)).slice(0, 6) : undefined;
     const correctChoice = Number.isInteger(update.correctChoice) ? Number(update.correctChoice) : undefined;
     if ((type === 'multiple-choice' || choices) && (!choices || choices.length < 2 || correctChoice === undefined || correctChoice < 0 || correctChoice >= choices.length)) throw new Error(`第 ${index + 1} 条选择题补充必须有 2–6 个选项和有效的 correctChoice。`);
-    const parsed: CueUpdateOperation = { ...parseCueSourceFields(update), ...(update.deepUnderstanding !== undefined ? {deepUnderstanding:parseCueDeepUnderstanding(update.deepUnderstanding)} : {}), action: 'update', id, ...(subjectName ? { subjectName } : {}), ...(unit ? { unit } : {}), ...(subsection !== undefined ? { subsection } : {}), ...(prompt ? { prompt } : {}), ...(subtitle !== undefined ? { subtitle } : {}), ...(answer !== undefined ? { answer } : {}), ...(type ? { type } : {}), ...(display ? { display } : {}), ...(choices ? { choices, correctChoice } : {}), ...(markingPoints ? { markingPoints } : {}) };
+    const examples = update.examples !== undefined ? parseCueExamples(update.examples) : undefined;
+    const parsed: CueUpdateOperation = { ...parseCueSourceFields(update), ...(update.deepUnderstanding !== undefined ? {deepUnderstanding:parseCueDeepUnderstanding(update.deepUnderstanding)} : {}), ...(examples !== undefined ? { examples } : {}), action: 'update', id, ...(subjectName ? { subjectName } : {}), ...(unit ? { unit } : {}), ...(subsection !== undefined ? { subsection } : {}), ...(prompt ? { prompt } : {}), ...(subtitle !== undefined ? { subtitle } : {}), ...(answer !== undefined ? { answer } : {}), ...(type ? { type } : {}), ...(display ? { display } : {}), ...(choices ? { choices, correctChoice } : {}), ...(markingPoints ? { markingPoints } : {}) };
     if (Object.keys(parsed).length === 2) throw new Error(`第 ${index + 1} 条修改操作没有要修改的字段。`);
     return parsed;
   });
@@ -1143,11 +1244,12 @@ export const CUE_MAX_REVIEW_DAYS = 180;
 export const CUE_WEAK_REVIEW_INTERVALS = { unclear: 1, partial: 3 } as const;
 
 export function cueReviewLevel(cue: StudyCue) {
+  if (isCueSuspended(cue)) return '免复习';
   if (!cue.lastReviewedAt) return '待初学';
   if (cueChangedSinceReview(cue)) return '待重新确认';
   if (cue.status === 'unclear') return '重学';
   if (cue.status !== 'stable' || cue.intervalDays < 7) return '巩固';
-  if ((cue.masteredIntervalDays && cue.masterySignature === cueContentSignature(cue)) || cue.intervalDays >= 30) return '熟练';
+  if ((cue.masteredIntervalDays && cue.masterySignature === cueContentSignature(cue)) || cue.intervalDays >= 30 || (cue.fsrsStability ?? 0) >= 30) return '熟练';
   return '稳定';
 }
 
@@ -1174,8 +1276,8 @@ function cueChangedSinceReview(cue: StudyCue): boolean {
 
 export function cueMatchesStatusFilter(cue: StudyCue, filter: CueStatusFilter, today: string, reviews: CueReview[] = []): boolean {
   if (filter === 'all') return true;
-  if (filter === 'unreviewed') return !cue.lastReviewedAt;
-  if (filter === 'due') return !isCueSkippedToday(cue, today) && (cueChangedSinceReview(cue) || (!cue.lastReviewedAt || dateKey(new Date(cue.lastReviewedAt)) < today)
+  if (filter === 'unreviewed') return !cue.lastReviewedAt && !isCueSuspended(cue);
+  if (filter === 'due') return !isCueSuspended(cue) && !isCueSnoozed(cue, today) && !isCueSkippedToday(cue, today) && (cueChangedSinceReview(cue) || (!cue.lastReviewedAt || dateKey(new Date(cue.lastReviewedAt)) < today)
     && (!cue.nextReviewDate || cue.nextReviewDate <= today || Boolean(cue.lastReviewedAt && addCalendarDays(dateKey(new Date(cue.lastReviewedAt)), CUE_MAX_REVIEW_DAYS) <= today)));
   if (filter === 'weak') return cue.status === 'partial' || cue.status === 'unclear';
   if (filter === 'unstable' || filter === 'repeated-weak' || filter === 'recovering') {
@@ -1985,12 +2087,13 @@ function weightedWeakRisk(history: CueReview[], reviewedDate: string): number {
   return risk;
 }
 
-/** Uses recorded outcomes and elapsed calendar days; no trained model is inferred from sparse ratings. */
+/** Uses FSRS forgetting-curve when grade is provided, or recorded outcomes and elapsed calendar days for legacy callers. */
 export function planCueReview(
   cue: StudyCue,
   previousReviews: CueReview[],
   status: LearningStatus,
   reviewedAt: Date,
+  options?: { grade?: FsrsGrade; fsrsConfig?: CueFsrsConfig; evidence?: FsrsReviewEvidence },
 ): CueReviewPlan {
   const reviewedDate = dateKey(reviewedAt);
   const cueHistory = previousReviews
@@ -2001,6 +2104,34 @@ export function planCueReview(
   const previousInterval = latestReview ? reviewIntervalDays(latestReview) : Math.max(0, cue.intervalDays);
   const previousReviewedAt = latestReview?.reviewedAt ?? cue.lastReviewedAt;
   const updatedSincePreviousReview = Boolean(previousReviewedAt && previousReviewedAt < cue.updatedAt && cue.updatedAt <= reviewedAt.toISOString());
+
+  if (options?.grade) {
+    const fsrs = scheduleFsrsReview(cue, cueHistory, options.grade, reviewedAt, options.fsrsConfig ?? DEFAULT_CUE_FSRS_CONFIG, options.evidence);
+    const sameDayWeak = Boolean(
+      previousReviewedAt &&
+      dateKey(new Date(previousReviewedAt)) === reviewedDate &&
+      ((latestReview?.status ?? cue.status) !== 'stable' || latestReview?.sameDayWeak) &&
+      options.grade >= 3,
+    );
+    const intervalDays = sameDayWeak ? 1 : fsrs.intervalDays;
+    const nextReviewDate = sameDayWeak ? addCalendarDays(reviewedDate, 1) : fsrs.nextReviewDate;
+    const streak = options.grade >= 3 && !sameDayWeak ? priorStableStreak + 1 : 0;
+    const easeFromDifficulty = Math.round((3.0 - ((fsrs.difficulty - 1.2) / 8.6) * 1.7) * 100) / 100;
+    return {
+      intervalDays,
+      easeFactor: Math.min(3, Math.max(1.3, easeFromDifficulty)),
+      streak,
+      nextReviewDate,
+      scheduleReason: sameDayWeak ? '当天从 △ / ○ 转绿：明天短间隔闭卷确认。' : fsrs.scheduleReason,
+      fsrsStability: fsrs.stability,
+      fsrsDifficulty: fsrs.difficulty,
+      fsrsLapses: fsrs.lapses,
+      fsrsReps: fsrs.reps,
+      fsrsTodayAnchor: fsrs.todayAnchor,
+      isSameDayRegrade: fsrs.isSameDayRegrade,
+    };
+  }
+
   const scheduled = scheduleReview({
     intervalDays: previousInterval,
     easeFactor: latestReview?.easeFactor ?? cue.easeFactor,
@@ -2141,6 +2272,23 @@ export function recalculateLegacyCueSchedules(state: ScheduleControlState): Sche
   };
 }
 
+function normalizeFocusSeconds(value?: number): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+  const rounded = Math.round(value);
+  if (rounded < 5) return undefined;
+  return Math.min(1800, rounded);
+}
+
+function nextRollingFocus(cue: StudyCue, focusSeconds?: number): { avgFocusSeconds?: number; focusSamples?: number } {
+  const sample = normalizeFocusSeconds(focusSeconds);
+  if (sample === undefined) return {};
+  const prevSamples = Math.max(0, Math.floor(cue.focusSamples ?? 0));
+  const prevAvg = typeof cue.avgFocusSeconds === 'number' && Number.isFinite(cue.avgFocusSeconds) && cue.avgFocusSeconds > 0 ? cue.avgFocusSeconds : sample;
+  const weight = Math.min(prevSamples + 1, 8);
+  const avgFocusSeconds = Math.round(((prevAvg * (weight - 1)) + sample) / weight);
+  return { avgFocusSeconds, focusSamples: prevSamples + 1 };
+}
+
 export function completeCueReviews(
   state: ScheduleControlState,
   assessments: CueAssessment[],
@@ -2153,12 +2301,40 @@ export function completeCueReviews(
   const reviewedAt = completedAt.toISOString();
   const found = new Set<string>();
   const reviews: CueReview[] = [];
+  const scheduledCountsByDate: Record<string, number> = {};
+  for (const c of state.cues) {
+    if (c.nextReviewDate && !c.reviewSuspended) {
+      scheduledCountsByDate[c.nextReviewDate] = (scheduledCountsByDate[c.nextReviewDate] ?? 0) + 1;
+    }
+  }
+  const buildEvidence = (cueId: string, focusSecondsRaw?: number): FsrsReviewEvidence => {
+    const card = state.cueAnswerCards?.find((c) => c.cueId === cueId && c.comparison && c.comparison.markingPoints.length > 0);
+    const markingCoverage = card?.comparison && card.comparison.markingPoints.length > 0
+      ? card.comparison.checkedPoints.length / card.comparison.markingPoints.length
+      : undefined;
+    const focusSeconds = normalizeFocusSeconds(focusSecondsRaw);
+    return {
+      ...(markingCoverage !== undefined ? { markingCoverage } : {}),
+      ...(focusSeconds !== undefined ? { focusSeconds } : {}),
+      scheduledCountsByDate,
+    };
+  };
   const cues = state.cues.map((cue) => {
     const assessment = byCueId.get(cue.id);
     if (!assessment) return cue;
     found.add(cue.id);
-    const plan = planCueReview(cue, state.cueReviews, assessment.status, completedAt);
+    const plan = planCueReview(
+      cue,
+      state.cueReviews,
+      assessment.status,
+      completedAt,
+      assessment.grade ? { grade: assessment.grade, fsrsConfig: assessment.fsrsConfig, evidence: buildEvidence(cue.id, assessment.focusSeconds) } : undefined,
+    );
     const sameDayWeak = assessment.status === 'stable' && plan.streak === 0;
+    const focusSeconds = normalizeFocusSeconds(assessment.focusSeconds);
+    const rollingFocus = nextRollingFocus(cue, focusSeconds);
+    const stuckStep = assessment.stuckStep !== undefined ? assessment.stuckStep.trim().slice(0, 400) || undefined : undefined;
+    const nextVerifyPrompt = assessment.nextVerifyPrompt !== undefined ? assessment.nextVerifyPrompt.trim().slice(0, 400) || undefined : undefined;
     reviews.push({
       id: `${cue.id}:${reviewedAt}`,
       cueId: cue.id,
@@ -2166,6 +2342,17 @@ export function completeCueReviews(
       subjectName: cue.subjectName,
       ...(taskKey ? { taskKey } : {}),
       status: assessment.status,
+      ...(assessment.grade ? { fsrsGrade: assessment.grade } : {}),
+      priorFsrs: {
+        stability: cue.fsrsStability,
+        difficulty: cue.fsrsDifficulty,
+        lapses: cue.fsrsLapses,
+        reps: cue.fsrsReps,
+      },
+      ...(assessment.recallMode ? { recallMode: assessment.recallMode } : {}),
+      ...(focusSeconds !== undefined ? { focusSeconds } : {}),
+      ...(stuckStep ? { stuckStep } : {}),
+      ...(nextVerifyPrompt ? { nextVerifyPrompt } : {}),
       ...(sameDayWeak ? { sameDayWeak: true } : {}),
       ...(assessment.training ? {training:validateCueTrainingEvidence(assessment.training), trainingSessions:{[assessment.training.sessionId??taskKey??reviewedAt]:validateCueTrainingEvidence(assessment.training)!}} : {}),
       ...(assessment.note?.trim() ? { note: assessment.note.trim().slice(0, 1000) } : {}),
@@ -2178,6 +2365,7 @@ export function completeCueReviews(
     return {
       ...cue,
       status: assessment.status,
+      snoozeUntil: undefined,
       masteredIntervalDays: assessment.status === 'stable' && !sameDayWeak && cue.masterySignature === cueContentSignature(cue) ? cue.masteredIntervalDays ? plan.intervalDays : undefined : undefined,
       masterySignature: assessment.status === 'stable' && !sameDayWeak && cue.masterySignature === cueContentSignature(cue) ? cue.masterySignature : undefined,
       intervalDays: plan.intervalDays,
@@ -2185,13 +2373,33 @@ export function completeCueReviews(
       streak: plan.streak,
       nextReviewDate: plan.nextReviewDate,
       lastReviewedAt: reviewedAt,
+      ...rollingFocus,
+      ...(assessment.stuckStep !== undefined ? { stuckStep } : {}),
+      ...(assessment.nextVerifyPrompt !== undefined ? { nextVerifyPrompt } : {}),
+      ...(plan.fsrsStability !== undefined ? { fsrsStability: plan.fsrsStability } : {}),
+      ...(plan.fsrsDifficulty !== undefined ? { fsrsDifficulty: plan.fsrsDifficulty } : {}),
+      ...(plan.fsrsLapses !== undefined ? { fsrsLapses: plan.fsrsLapses } : {}),
+      ...(plan.fsrsReps !== undefined ? { fsrsReps: plan.fsrsReps } : {}),
+      ...(plan.fsrsTodayAnchor ? { fsrsTodayAnchor: plan.fsrsTodayAnchor } : {}),
     };
   });
   if (found.size !== byCueId.size) throw new Error('评估中包含不存在的 Cue。');
+  const reviewedDay = dateKey(completedAt);
+  const replacedCueIds = new Set(
+    reviews
+      .filter((rev) => {
+        const c = state.cues.find((item) => item.id === rev.cueId);
+        return Boolean(c?.lastReviewedAt && dateKey(new Date(c.lastReviewedAt)) === reviewedDay);
+      })
+      .map((rev) => rev.cueId),
+  );
+  const retainedReviews = replacedCueIds.size
+    ? state.cueReviews.filter((rev) => !(replacedCueIds.has(rev.cueId) && dateKey(new Date(rev.reviewedAt)) === reviewedDay))
+    : state.cueReviews;
   return {
     ...state,
     cues,
-    cueReviews: [...state.cueReviews, ...reviews],
+    cueReviews: [...retainedReviews, ...reviews],
   };
 }
 
@@ -2223,11 +2431,46 @@ export function recordCueStudyAssessment(
     streak: trailingStableReviews(priorReviews),
     status: latestPrior?.status,
     lastReviewedAt: latestPrior?.reviewedAt,
+    ...(existing.priorFsrs
+      ? {
+          fsrsStability: existing.priorFsrs.stability,
+          fsrsDifficulty: existing.priorFsrs.difficulty,
+          fsrsLapses: existing.priorFsrs.lapses,
+          fsrsReps: existing.priorFsrs.reps,
+        }
+      : {}),
   };
-  const weakStatuses = [existing.weakestStatus, existing.status, assessment.status];
+  const weakStatuses = practice
+    ? [existing.weakestStatus, existing.status, assessment.status]
+    : [assessment.status];
   const weakestStatus = weakStatuses.includes('unclear') ? 'unclear' as const : weakStatuses.includes('partial') ? 'partial' as const : undefined;
-  const plan = planCueReview(baselineCue, priorReviews, assessment.status, reviewedAt);
-  const sameDayWeak = Boolean(existing.sameDayWeak || existing.status !== 'stable' || assessment.status !== 'stable' || plan.streak === 0);
+  const scheduledCountsByDate: Record<string, number> = {};
+  for (const c of state.cues) {
+    if (c.nextReviewDate && !c.reviewSuspended && c.id !== cue.id) {
+      scheduledCountsByDate[c.nextReviewDate] = (scheduledCountsByDate[c.nextReviewDate] ?? 0) + 1;
+    }
+  }
+  const latestCard = state.cueAnswerCards?.find((c) => c.cueId === cue.id && c.comparison && c.comparison.markingPoints.length > 0);
+  const markingCoverage = latestCard?.comparison && latestCard.comparison.markingPoints.length > 0
+    ? latestCard.comparison.checkedPoints.length / latestCard.comparison.markingPoints.length
+    : undefined;
+  const evidence: FsrsReviewEvidence = {
+    ...(markingCoverage !== undefined ? { markingCoverage } : {}),
+    ...(normalizeFocusSeconds(assessment.focusSeconds) !== undefined ? { focusSeconds: normalizeFocusSeconds(assessment.focusSeconds) } : {}),
+    scheduledCountsByDate,
+  };
+  const plan = planCueReview(
+    baselineCue,
+    priorReviews,
+    assessment.status,
+    reviewedAt,
+    assessment.grade ? { grade: assessment.grade, fsrsConfig: assessment.fsrsConfig, evidence } : undefined,
+  );
+  // Direct in-session re-rating (practice=false) corrects a misclick cleanly without carrying over a 1-day penalty;
+  // in-round practice retries (practice=true) preserve sameDayWeak so short-term memory never inflates FSRS intervals.
+  const sameDayWeak = practice
+    ? Boolean(existing.sameDayWeak || existing.status !== 'stable' || assessment.status !== 'stable' || plan.streak === 0)
+    : Boolean(assessment.status !== 'stable' || plan.streak === 0);
   const attempts = existing.practiceAttempts ?? [];
   const practiceAttempts = !practice ? existing.practiceAttempts : editPractice && attempts.length ? attempts.map((attempt, index) => index === attempts.length - 1 ? { ...attempt, status: assessment.status } : attempt) : [...attempts, { status: assessment.status, reviewedAt: reviewedAt.toISOString() }];
   if (assessment.status === 'stable' && sameDayWeak) {
@@ -2235,10 +2478,14 @@ export function recordCueStudyAssessment(
     plan.nextReviewDate = addCalendarDays(dateKey(reviewedAt), 1);
     plan.scheduleReason = practice ? '本轮曾为 △ / ○：重练通过单独记录并保留原评价，明天短间隔闭卷确认；本轮重练不增加跨天通过证据。' : '本轮曾为 △ / ○：当天转绿可能受瞬时记忆影响，明天短间隔闭卷确认；本轮重练不增加跨天通过证据。';
   }
+  const focusSeconds = normalizeFocusSeconds(assessment.focusSeconds);
+  const rollingFocus = focusSeconds !== undefined && existing.focusSeconds === undefined ? nextRollingFocus(cue, focusSeconds) : {};
+  const stuckStep = assessment.stuckStep !== undefined ? assessment.stuckStep.trim().slice(0, 400) || undefined : undefined;
+  const nextVerifyPrompt = assessment.nextVerifyPrompt !== undefined ? assessment.nextVerifyPrompt.trim().slice(0, 400) || undefined : undefined;
   return {
     ...state,
-    cues: state.cues.map((item) => item.id === assessment.cueId ? { ...item, status: practice ? item.status : assessment.status, masteredIntervalDays: assessment.status === 'stable' && !sameDayWeak && cue.masterySignature === cueContentSignature(cue) ? cue.masteredIntervalDays ? plan.intervalDays : undefined : undefined, masterySignature: assessment.status === 'stable' && !sameDayWeak ? cue.masterySignature : undefined, intervalDays: plan.intervalDays, easeFactor: plan.easeFactor, streak: practice ? item.streak : plan.streak, nextReviewDate: plan.nextReviewDate, lastReviewedAt: existing.reviewedAt } : item),
-    cueReviews: state.cueReviews.map((review) => review.id === existing.id ? { ...review, ...(assessment.training ? {training:validateCueTrainingEvidence(assessment.training), trainingSessions:{...review.trainingSessions,[assessment.training.sessionId??sessionKey??reviewedAt.toISOString()]:validateCueTrainingEvidence(assessment.training)!}} : {}), sameDayWeak, ...(weakestStatus ? { weakestStatus } : {}), ...(practiceAttempts ? { practiceAttempts } : {}), status: practice ? existing.status : assessment.status, nextReviewDate: plan.nextReviewDate, intervalDays: plan.intervalDays, easeFactor: plan.easeFactor, scheduleReason: plan.scheduleReason, ...(assessment.note?.trim() ? { note: assessment.note.trim().slice(0, 1000) } : { note: undefined }) } : review),
+    cues: state.cues.map((item) => item.id === assessment.cueId ? { ...item, status: practice ? item.status : assessment.status, snoozeUntil: undefined, masteredIntervalDays: assessment.status === 'stable' && !sameDayWeak && cue.masterySignature === cueContentSignature(cue) ? cue.masteredIntervalDays ? plan.intervalDays : undefined : undefined, masterySignature: assessment.status === 'stable' && !sameDayWeak ? cue.masterySignature : undefined, intervalDays: practice ? item.intervalDays : plan.intervalDays, easeFactor: practice ? item.easeFactor : plan.easeFactor, streak: practice ? item.streak : plan.streak, nextReviewDate: practice ? item.nextReviewDate : plan.nextReviewDate, lastReviewedAt: existing.reviewedAt, ...rollingFocus, ...(assessment.stuckStep !== undefined ? { stuckStep } : {}), ...(assessment.nextVerifyPrompt !== undefined ? { nextVerifyPrompt } : {}), ...(!practice && plan.fsrsStability !== undefined ? { fsrsStability: plan.fsrsStability } : {}), ...(!practice && plan.fsrsDifficulty !== undefined ? { fsrsDifficulty: plan.fsrsDifficulty } : {}), ...(!practice && plan.fsrsLapses !== undefined ? { fsrsLapses: plan.fsrsLapses } : {}), ...(!practice && plan.fsrsReps !== undefined ? { fsrsReps: plan.fsrsReps } : {}) } : item),
+    cueReviews: state.cueReviews.map((review) => review.id === existing.id ? { ...review, ...(assessment.grade ? { fsrsGrade: assessment.grade } : {}), ...(assessment.recallMode ? { recallMode: assessment.recallMode } : {}), ...(focusSeconds !== undefined ? { focusSeconds: existing.focusSeconds ? Math.min(1800, existing.focusSeconds + focusSeconds) : focusSeconds } : {}), ...(assessment.stuckStep !== undefined ? { stuckStep } : {}), ...(assessment.nextVerifyPrompt !== undefined ? { nextVerifyPrompt } : {}), ...(assessment.training ? {training:validateCueTrainingEvidence(assessment.training), trainingSessions:{...review.trainingSessions,[assessment.training.sessionId??sessionKey??reviewedAt.toISOString()]:validateCueTrainingEvidence(assessment.training)!}} : {}), sameDayWeak, ...(weakestStatus ? { weakestStatus } : {}), ...(practiceAttempts ? { practiceAttempts } : {}), status: practice ? existing.status : assessment.status, nextReviewDate: plan.nextReviewDate, intervalDays: plan.intervalDays, easeFactor: plan.easeFactor, scheduleReason: plan.scheduleReason, ...(assessment.note?.trim() ? { note: assessment.note.trim().slice(0, 1000) } : { note: undefined }) } : review),
   };
 }
 
@@ -2261,6 +2508,106 @@ export function setCueReviewSkipped(state: ScheduleControlState, cueId: string, 
   return { ...state, cues: state.cues.map(item => item.id === cueId ? { ...item, reviewSkippedOn: skip ? date : undefined } : item) };
 }
 
+/** Permanently suspend or restore a CUE from review queues ("too easy / no need to review"). */
+export function setCueReviewSuspended(state: ScheduleControlState, cueId: string, suspended: boolean): ScheduleControlState {
+  const cue = state.cues.find(item => item.id === cueId);
+  if (!cue || Boolean(cue.reviewSuspended) === suspended) return state;
+  return {
+    ...state,
+    cues: state.cues.map(item => item.id === cueId ? { ...item, reviewSuspended: suspended || undefined } : item),
+  };
+}
+
+/** Snooze a CUE for N days without resetting its FSRS stability. */
+export function snoozeCueReview(state: ScheduleControlState, cueId: string, days: number, today: string): ScheduleControlState {
+  const cue = state.cues.find(item => item.id === cueId);
+  if (!cue) return state;
+  const clampedDays = Math.max(1, Math.min(180, Math.round(days)));
+  const targetDate = addCalendarDays(today, clampedDays);
+  const nextReviewDate = cue.nextReviewDate && cue.nextReviewDate > targetDate ? cue.nextReviewDate : targetDate;
+  return {
+    ...state,
+    cues: state.cues.map(item => item.id === cueId ? { ...item, snoozeUntil: targetDate, nextReviewDate } : item),
+  };
+}
+
+/** Batch triage helper for rapidly clearing review backlogs: suspend, easy-graduate (+30d), or snooze. */
+export function batchTriageCues(
+  state: ScheduleControlState,
+  cueIds: string[],
+  action: 'suspend' | 'unsuspend' | 'easy-30d' | 'snooze-7d',
+  at = new Date(),
+): ScheduleControlState {
+  const ids = new Set(cueIds);
+  if (!ids.size) return state;
+  const today = dateKey(at);
+  const iso = at.toISOString();
+  if (action === 'suspend' || action === 'unsuspend') {
+    const flag = action === 'suspend';
+    return {
+      ...state,
+      cues: state.cues.map(cue => ids.has(cue.id) ? { ...cue, reviewSuspended: flag || undefined } : cue),
+    };
+  }
+  if (action === 'snooze-7d') {
+    const until = addCalendarDays(today, 7);
+    return {
+      ...state,
+      cues: state.cues.map(cue => ids.has(cue.id) ? { ...cue, snoozeUntil: until, nextReviewDate: cue.nextReviewDate && cue.nextReviewDate > until ? cue.nextReviewDate : until } : cue),
+    };
+  }
+  // 'easy-30d': graduate cards to 30+ days stability so they stop flooding today's queue
+  const targetDate = addCalendarDays(today, 30);
+  return {
+    ...state,
+    cues: state.cues.map(cue => ids.has(cue.id) ? {
+      ...cue,
+      status: 'stable',
+      intervalDays: Math.max(30, cue.intervalDays || 30),
+      fsrsStability: Math.max(30, cue.fsrsStability || 30),
+      fsrsDifficulty: Math.min(3.5, cue.fsrsDifficulty ?? 3.0),
+      fsrsReps: (cue.fsrsReps ?? 0) + 1,
+      streak: Math.max(2, cue.streak + 1),
+      nextReviewDate: targetDate,
+      lastReviewedAt: iso,
+      snoozeUntil: undefined,
+    } : cue),
+  };
+}
+
+/**
+ * Smoothly spread clustered/overdue old CUEs across upcoming days (e.g. max 18/day)
+ * while preserving periodic review and keeping the most urgent cards due today.
+ */
+export function rebalanceCueBacklogState(
+  state: ScheduleControlState,
+  today: string,
+  dailyTarget = 18,
+  subjectId?: string,
+  config: CueFsrsConfig = DEFAULT_CUE_FSRS_CONFIG,
+): { state: ScheduleControlState; movedCount: number; daysSpanned: number } {
+  const scoped = subjectId ? state.cues.filter(c => c.subjectId === subjectId) : state.cues;
+  const { updates, movedCount, daysSpanned } = computeBacklogRebalanceDates(
+    scoped,
+    state.cueReviews,
+    today,
+    dailyTarget,
+    config,
+  );
+  if (!movedCount) return { state, movedCount: 0, daysSpanned: 1 };
+  return {
+    state: {
+      ...state,
+      cues: state.cues.map(cue => {
+        const nextDate = updates.get(cue.id);
+        return nextDate ? { ...cue, nextReviewDate: nextDate } : cue;
+      }),
+    },
+    movedCount,
+    daysSpanned,
+  };
+}
+
 export function isCueMasteryPaused(cue: StudyCue, date: string): boolean {
   return Boolean(cue.masteredIntervalDays && cue.masterySignature === cueContentSignature(cue) && cue.status === 'stable' && cue.nextReviewDate && cue.nextReviewDate > date && !cueChangedSinceReview(cue));
 }
@@ -2279,8 +2626,12 @@ export function cuesForLearningTask(cues: StudyCue[], task: LearningTask): Study
   const explicitIds = task.cueIds ?? task.scope?.cueIds;
   const reviewTask = new Set<LearningTask['type']>(['course-review', 'interval-review', 'weekly-review', 'cue-review', 'unit-review', 'cumulative-review']).has(task.type);
   const reviewDate = task.date;
+  const effectiveDate = reviewDate || dateKey(new Date());
+  const alreadyReviewedToday = (cue: StudyCue) =>
+    Boolean(cue.lastReviewedAt && dateKey(new Date(cue.lastReviewedAt)) === effectiveDate && cueActivityTag(cue, effectiveDate) !== 'updated');
   const eligibleForReview = (cue: StudyCue) =>
-    !isCueSkippedToday(cue, reviewDate || dateKey(new Date())) && !isCueMasteryPaused(cue, reviewDate || dateKey(new Date()))
+    !alreadyReviewedToday(cue)
+    && !isCueSkippedToday(cue, effectiveDate) && !isCueMasteryPaused(cue, effectiveDate)
     && (!reviewTask || !reviewDate || cueMatchesStatusFilter(cue, 'due', reviewDate));
   if (explicitIds !== undefined) {
     const order = new Map(explicitIds.map((id, index) => [id, index]));

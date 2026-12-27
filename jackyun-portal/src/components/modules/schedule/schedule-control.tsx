@@ -11,11 +11,12 @@ import ScheduleTouchNav from './schedule-touch-nav';
 import { readScheduleState, SCHEDULE_STORAGE_KEY } from '@/lib/learning/workspace-reader';
 import { siteAlert, siteConfirm, isSiteDialogOpen } from '@/lib/site-dialog';
 import CuePracticeControls from './cue-practice-controls';
-import studyLayout from './cue-study-layout.module.css';
-import DidaScheduleSync from './dida-schedule-sync';
-import SeiueScheduleSync from './seiue-schedule-sync';
-import { defaultCuePracticePolicy, rescheduleCuePractice, deferCuePracticeAfterManual, finishAutomaticCuePractice, emptyCuePractice, latestCuePracticeAttempt, cuePracticeDirectory, cuePracticeLabel, normalizeCuePractice, cuePracticeReturnIndex, rateCuePractice, enterCuePractice, type CuePracticeState } from '@/lib/learning/cue-practice';
 import dynamic from 'next/dynamic';
+import studyLayout from './cue-study-layout.module.css';
+const DidaScheduleSync = dynamic(() => import('./dida-schedule-sync'), { ssr: false, loading: () => null });
+const SeiueScheduleSync = dynamic(() => import('./seiue-schedule-sync'), { ssr: false, loading: () => null });
+import { defaultCuePracticePolicy, loadCuePracticePolicy, saveCuePracticePolicy, resolveCuePracticeAdaptiveConfig, describeCuePracticeStrategy, evaluateCuePracticeBottleneck, rescheduleCuePractice, deferCuePracticeAfterManual, finishAutomaticCuePractice, emptyCuePractice, latestCuePracticeAttempt, cuePracticeDirectory, cuePracticeLabel, normalizeCuePractice, cuePracticeReturnIndex, rateCuePractice, enterCuePractice, cuePracticeIsDue, type CuePracticePolicy, type CuePracticeState } from '@/lib/learning/cue-practice';
+import { planCuePracticeWithAi } from '@/lib/learning/cue-practice-ai';
 const CueGamePanel = dynamic(() => import('./cue-game-panel'), { loading: () => null });
 import { reconcileCueGameAccount, applyCueShopAction, type CueGameAccount, type CueShopAction } from '@/lib/learning/cue-shop';
 import type { CueStarFeedback } from '@/lib/learning/cue-game';
@@ -31,24 +32,49 @@ import FullscreenButton from '@/components/layout/fullscreen-button';
 import styles from './schedule-control.module.css';
 import universeStyles from './cue-game-layout.module.css';
 import MobileCueCard from './mobile-cue-card';
+import DesktopCueImages from './desktop-cue-images';
+import DesktopCueBudgetPanel from './desktop-cue-budget-panel';
+import DesktopCueTransfer from './desktop-cue-transfer';
+const CueEvidenceView = dynamic(() => import('./cue-evidence-view'), { ssr: false, loading: () => null });
+const CueExamplesPanel = dynamic(() => import('./cue-examples-panel'), { ssr: false, loading: () => null });
+import type { CueExample } from '@/lib/learning/cue-examples';
+const DesktopCueBatchImages = dynamic(() => import('./desktop-cue-batch-images'), { ssr: false, loading: () => null });
+import { useDesktopScheduleSqlBridge } from './desktop-schedule-sql-bridge';
 import CueStepwiseCard, { isCueStepwise } from './cue-stepwise-card';
 import { CueDeepEditor, CueUnderstandingStudy } from './cue-understanding';
 import { cueTrainingSummary, type CueDeepUnderstanding, type CueTrainingEvidence } from '@/lib/learning/cue-understanding';
 const CueExchangeDialog = dynamic(() => import('./cue-exchange-dialog'), { loading: () => <p role="status" className="p-4 text-sm text-[var(--muted-foreground)]">正在打开导入窗口…</p> });
-import { createCueExchangeBundle } from '@/lib/learning/cue-exchange';
+import { createCueExchangeBundle, createCueFullBackup, type CueFullBackup } from '@/lib/learning/cue-exchange';
+import { todayCueQueue } from '@/lib/learning/cue-dashboard';
+import type { CueRecallMode } from '@/lib/learning/schedule-control';
 const QuestionBankManager = dynamic(() => import('./question-bank-manager'), { loading: () => <div role="status" className="rounded-2xl border border-[var(--card-border)] p-6 text-sm text-[var(--muted-foreground)]">正在加载题库管理…</div> });
 import { cueExportOperations, cueImportPrompt, downloadStudyJson } from '@/lib/learning/study-prompts';
 const StudyInsights = dynamic(() => import('./study-insights'), { loading: () => null });
-import ClassTimeline from './class-timeline';
-import CueReviewSchedule from './cue-review-schedule';
+const ClassTimeline = dynamic(() => import('./class-timeline'), { ssr: false, loading: () => null });
+import {
+  evaluateCueMemory,
+  loadCueFsrsConfig,
+  previewCueGrades,
+  type CueFsrsConfig,
+  type FsrsGrade,
+} from '@/lib/learning/cue-fsrs';
+const CueReviewSchedule = dynamic(() => import('./cue-review-schedule'), { ssr: false, loading: () => null });
+import {
+  CueLeechInterventionPanel,
+  CueWeakPointsBanner,
+  mergeWeakPointsList,
+} from './cue-leech-and-weakpoints';
 
 const CueEntryPreview = dynamic(() => import('./cue-entry-preview'), { loading: () => null });
-import LearningCompletion, { type LearningCompletionData } from './learning-completion';
-import { addCueBudgetTask } from '@/lib/learning/cue-budget';
+const CueAiCoach = dynamic(() => import('./cue-ai-coach'), { loading: () => null });
+const CueStudyToolkit = dynamic(() => import('./cue-study-toolkit'), { loading: () => null });
+const LearningCompletion = dynamic(() => import('./learning-completion'), { ssr: false, loading: () => null });
+import type { LearningCompletionData } from './learning-completion';
+import { addCueBudgetTask, recommendCueBudget, type CueBudget } from '@/lib/learning/cue-budget';
 import { summarizeLearningCompletion } from '@/lib/learning/learning-completion';
 const ScheduleGuide = dynamic(() => import('./schedule-guide'), { loading: () => null });
-import TimedPracticePanel from './timed-practice-panel';
-import ExamDiagnosisPanel from './exam-diagnosis-panel';
+const TimedPracticePanel = dynamic(() => import('./timed-practice-panel'), { ssr: false, loading: () => null });
+const ExamDiagnosisPanel = dynamic(() => import('./exam-diagnosis-panel'), { ssr: false, loading: () => null });
 import { diagnosisProgress } from '@/lib/learning/exam-diagnosis';
 const LearningAssistant = dynamic(() => import('./learning-assistant'), { loading: () => null });
 import CueDifficultyPicker from './cue-difficulty-picker';
@@ -61,7 +87,7 @@ import { QUESTION_BANK_KEY, buildStudyQueue, emptyQuestionBank, itemKey, questio
 
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthMode } from '@/components/auth/auth-mode-provider';
 const LearningRecordsView = dynamic(() => import('@/components/modules/schedule/learning-records-view'), { loading: () => null });
 import LatexRenderer from '@/components/modules/latex-renderer';
@@ -111,6 +137,11 @@ import {
   parseCueBulkImport,
   recordCueStudyAssessment,
   markCueMastered,
+  completeCueReviews,
+  setCueReviewSuspended,
+  snoozeCueReview,
+  batchTriageCues,
+  rebalanceCueBacklogState,
   isCueMasteryPaused,
   recalculateLegacyCueSchedules,
   CUE_MAX_REVIEW_DAYS,
@@ -262,7 +293,7 @@ function EmptyState({ onImport }: { onImport: () => void }) {
 }
 
 function CueEvidence({ cue }: { cue: StudyCue }) {
-  return <><p className="text-xs font-semibold uppercase tracking-[.12em] text-[var(--brand)]">Evidence</p>{cue.answer && <div className="mt-3 text-base leading-7"><LatexRenderer content={cue.answer} /></div>}{cue.markingPoints.length > 0 && <ul className="mt-4 space-y-2 text-sm leading-6 text-[var(--muted-foreground)]">{cue.markingPoints.map((point) => <li key={point} className="flex gap-2"><span className="text-[var(--brand)]">•</span><LatexRenderer content={point} /></li>)}</ul>}{!cue.answer && !cue.markingPoints.length && <p className="mt-3 text-sm text-[var(--muted-foreground)]">这条 Cue 暂无参考答案或 marking points，请按自己的笔记核对。</p>}</>;
+  return <CueEvidenceView cue={cue} />;
 }
 
 function CuePromptContent({ cue, revealed, selectedChoice, revealedStepCount = 0, onReveal, onRevealStep, onRevealPreviousStep, onChoice }: { cue: StudyCue; revealed: boolean; selectedChoice?: number; revealedStepCount?: number; onReveal: () => void; onRevealStep?: () => void; onRevealPreviousStep?: () => void; onChoice: (index: number) => void }) {
@@ -288,13 +319,236 @@ function CuePromptContent({ cue, revealed, selectedChoice, revealedStepCount = 0
     </section>;
   }
   if (multipleChoice) {
-    return <section className="my-auto py-8"><article className="mx-auto max-w-4xl rounded-[32px] border border-[var(--card-border)] bg-[var(--card)] p-7 shadow-lg"><p className="text-xs font-bold uppercase tracking-[.14em] text-[var(--brand)]">类型选择 · 点击选项作答；1 / 2 / 3 快速自评</p><div className="my-7 text-center text-2xl font-bold leading-relaxed sm:text-4xl"><LatexRenderer content={cue.prompt} /></div>{cue.subtitle && <div className="mb-6 text-center text-sm leading-6 text-[var(--muted-foreground)]"><LatexRenderer content={cue.subtitle} /></div>}<div className="space-y-3">{(cue.choices ?? []).map((choice, choiceIndex) => { const correct = choiceIndex === cue.correctChoice; const chosen = choiceIndex === selectedChoice; return <button key={`${choiceIndex}-${choice}`} type="button" disabled={revealed} onClick={() => onChoice(choiceIndex)} className={`w-full rounded-2xl border-2 p-4 text-left text-sm ${revealed && correct ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200' : revealed && chosen ? 'border-rose-500 bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200' : 'border-[var(--card-border)] hover:border-[var(--brand)]'}`}><kbd className="mr-3 rounded bg-[var(--background)] px-2 py-1 text-xs">{choiceIndex + 1}</kbd><LatexRenderer content={choice} /></button>; })}</div>{revealed && <div className="mt-5 rounded-2xl bg-black/[.035] p-4 text-left dark:bg-white/[.06]"><p className={`font-semibold ${selectedChoice === cue.correctChoice ? 'text-emerald-700 dark:text-emerald-200' : 'text-rose-700 dark:text-rose-200'}`}>{selectedChoice === undefined ? '已显示正确选项，请核对自评。' : selectedChoice === cue.correctChoice ? '选择正确' : '选择错误；正确选项已标出。'}</p>{cue.markingPoints.length > 0 && <div className="mt-2"><CueEvidence cue={{ ...cue, answer: undefined }} /></div>}</div>}</article></section>;
+    return <section className="my-auto py-4"><article className="mx-auto w-full max-w-[1280px] rounded-[32px] border border-[var(--card-border)] bg-[var(--card)] p-7 shadow-lg"><p className="text-xs font-bold uppercase tracking-[.14em] text-[var(--brand)]">类型选择 · 点击选项作答；1 / 2 / 3 快速自评</p><div className="my-7 text-center text-2xl font-bold leading-relaxed sm:text-4xl"><LatexRenderer content={cue.prompt} /></div>{cue.subtitle && <div className="mb-6 text-center text-sm leading-6 text-[var(--muted-foreground)]"><LatexRenderer content={cue.subtitle} /></div>}<div className="space-y-3">{(cue.choices ?? []).map((choice, choiceIndex) => { const correct = choiceIndex === cue.correctChoice; const chosen = choiceIndex === selectedChoice; return <button key={`${choiceIndex}-${choice}`} type="button" disabled={revealed} onClick={() => onChoice(choiceIndex)} className={`w-full rounded-2xl border-2 p-4 text-left text-sm ${revealed && correct ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200' : revealed && chosen ? 'border-rose-500 bg-rose-50 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200' : 'border-[var(--card-border)] hover:border-[var(--brand)]'}`}><kbd className="mr-3 rounded bg-[var(--background)] px-2 py-1 text-xs">{choiceIndex + 1}</kbd><LatexRenderer content={choice} /></button>; })}</div>{revealed && <div className="mt-5 rounded-2xl bg-black/[.035] p-4 text-left dark:bg-white/[.06]"><p className={`font-semibold ${selectedChoice === cue.correctChoice ? 'text-emerald-700 dark:text-emerald-200' : 'text-rose-700 dark:text-rose-200'}`}>{selectedChoice === undefined ? '已显示正确选项，请核对自评。' : selectedChoice === cue.correctChoice ? '选择正确' : '选择错误；正确选项已标出。'}</p>{cue.markingPoints.length > 0 && <div className="mt-2"><CueEvidence cue={{ ...cue, answer: undefined }} /></div>}</div>}</article></section>;
   }
-  return <section data-cue-recall className="my-auto py-6 sm:py-8 text-center"><p className="text-xs font-semibold uppercase tracking-[.14em] text-[var(--muted-foreground)]">Recall prompt</p><div className={`mx-auto mt-5 max-w-5xl font-semibold leading-relaxed ${(cue.display ?? 'standard') === 'headline' || (cue.display ?? 'standard') === 'formula' ? 'text-3xl sm:text-5xl' : 'text-2xl sm:text-4xl'}`}><LatexRenderer content={cue.prompt} /></div>{cue.subtitle && <div className="mx-auto mt-4 max-w-4xl text-sm font-normal leading-6 text-[var(--muted-foreground)] sm:text-base"><LatexRenderer content={cue.subtitle} /></div>}{revealed ? <div data-cue-evidence className="mx-auto mt-6 max-w-4xl rounded-3xl border border-[var(--card-border)] bg-[var(--card)] p-6 text-left shadow-sm"><CueEvidence cue={cue} /></div> : <button type="button" onClick={onReveal} className="mt-8 rounded-full bg-[var(--brand)] px-6 py-3 text-sm font-semibold text-white shadow-sm dark:text-[#202124]">显示答案与判分依据</button>}</section>;
+  return <section data-cue-recall className={revealed ? "py-2 sm:py-3 text-center" : "my-auto py-5 sm:py-7 text-center"}><p className="text-xs font-semibold uppercase tracking-[.14em] text-[var(--muted-foreground)]">Recall prompt</p><div className={`mx-auto mt-3 w-full max-w-[1280px] font-semibold leading-relaxed ${(cue.display ?? 'standard') === 'headline' || (cue.display ?? 'standard') === 'formula' ? 'text-3xl sm:text-5xl' : 'text-2xl sm:text-4xl'}`}><LatexRenderer content={cue.prompt} /></div>{cue.subtitle && <div className="mx-auto mt-3 w-full max-w-[1100px] text-base font-normal leading-7 text-[var(--muted-foreground)] sm:text-lg"><LatexRenderer content={cue.subtitle} /></div>}{revealed ? <div data-cue-evidence className="mx-auto mt-5 w-full max-w-[1280px] rounded-3xl border border-[var(--card-border)] bg-[var(--card)] p-6 text-left shadow-sm sm:p-8"><CueEvidence cue={cue} /></div> : <button type="button" onClick={onReveal} className="mt-8 rounded-full bg-[var(--brand)] px-6 py-3 text-base font-semibold text-white shadow-sm dark:text-[#202124]">显示答案与判分依据</button>}</section>;
 }
 
-function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, answerCards, onAnswerCompare, onAnswerCheck, onProgress, onAssessment, onMastered, onSkipToday, onImportance, onDifficulty, reviews, starCues, starRecords, gameAccount, onShopAction, onClose, onComplete }: { transferLabels?:Record<string,string>; gameAccount?: CueGameAccount; onShopAction?: (action: CueShopAction) => void; starCues: StudyCue[]; starRecords: LearningRecord[]; reviews: CueReview[]; onDifficulty: (id: string, difficulty?: CueDifficulty) => void; task: LearningTask; cues: StudyCue[]; draft: CueStudyDraft; memos: CueMemo[]; onProgress: (draft: CueStudyDraft) => void; onAssessment: (cueId: string, status: LearningStatus, practice?: boolean, editPractice?: boolean, training?: CueTrainingEvidence) => void; onMastered: (cueId: string) => void; onSkipToday: (cueId: string, date: string, skip: boolean) => void; onImportance: (cueId: string, important: boolean) => void; answerCards: CueAnswerCard[]; onAnswerCompare: (cue: StudyCue, text: string) => void; onAnswerCheck: (id: string, index: number, checked: boolean) => void; onClose: () => void; onComplete: (details: ReviewDetails, evidence: LearningSessionEvidence) => Promise<void> }) {
+function buildChatGptCueQuizPrompt(cue: StudyCue, index: number, total: number, isFirstInSession: boolean): string {
+  const titleLine = `[第 ${index + 1}/${total} 题] ${cue.subjectName || '未分类'}${cue.unit ? ' · ' + cue.unit : ''}`;
+  const hiddenRef: string[] = [];
+  if (cue.answer) hiddenRef.push(`- 参考答案：${cue.answer}`);
+  if (cue.markingPoints?.length) hiddenRef.push(`- 关键得分点：${cue.markingPoints.join('；')}`);
+  if (cue.examples?.length) {
+    const exText = cue.examples.slice(0, 2).map((ex) => `${ex.title ? ex.title + '：' : ''}${ex.content}`).join(' | ');
+    if (exText) hiddenRef.push(`- 辅助例子：${exText}`);
+  }
+  const questionBlock = [
+    `题目（Recall Prompt）：${cue.prompt}`,
+    cue.subtitle ? `补充说明：${cue.subtitle}` : '',
+  ].filter(Boolean).join('\n');
+  if (isFirstInSession) {
+    return [
+      '【JackYun CUE 复习陪练模式】',
+      '请你担任我的复习陪练与考官。我会用简短口语或语音转文字直接回答，规则如下：',
+      '1. 出题阶段：先用 1–2 句自然的话把题目抛给我（如果题干有英文术语或稍抽象，可顺手翻成白话让我看懂题意），**绝对不要**剧透参考答案，也**不要**主动给解题思路提示（除非我主动说“提示一下”），让我先独立作答。',
+      '2. 批改阶段（核心原则——重实质、不吹毛求疵）：我是在快速口述复习，不是写正式论文。只要我独立说出了这道题的核心思路、关键原理或主要步骤，即使表达口语化、省略了纯计算过程、或少了次要书面措辞，都应**果断判对**，顺手用 1–2 句补充考场规范写法即可，切忌为了显得严格而硬扣分。',
+      '3. 客观四档自评标准（严格按以下标准给分，该给 3/4 就大方给）：',
+      '   - 秒过(4)：独立作答，核心思路与关键得分点准确清晰（允许口语表达）。',
+      '   - 想起(3)：独立说出了核心原理/主要方法，只是表述略口语、不够完整或漏了 1 个次要细节/边界提醒。',
+      '   - 模糊(2)：仅当核心机制/关键一步确实说错、漏了最关键的得分步骤，或**我主动向你要了提示**后才答出来时才给。',
+      '   - 忘了(1)：完全没思路、核心概念答偏，或直接表示不会。',
+      '4. 每次批改末尾，固定附上：',
+      '   【建议自评】忘了(1) / 模糊(2) / 想起(3) / 秒过(4)',
+      '   （仅当原卡得分点明显缺失或写错时，再附【建议升级得分点】及 1–3 条精炼要点；原卡够用就不必附。）',
+      '5. 如果我直接说“不会”或“看答案”，再完整清晰地讲解标准答案与 1 个考场易错点。',
+      '',
+      titleLine,
+      questionBlock,
+      '',
+      '--- 内部参考答案（先保密，等我作答后再核对）---',
+      hiddenRef.length ? hiddenRef.join('\n') : '- （暂无预设参考答案，请结合学科标准核对）',
+      '',
+      '请先简洁把题目抛给我（不给解题提示、不泄答案），等我作答。',
+    ].join('\n');
+  }
+  return [
+    `【JackYun CUE 下一题】${titleLine}`,
+    questionBlock,
+    '',
+    '--- 内部参考答案（先保密，等我作答后再核对）---',
+    hiddenRef.length ? hiddenRef.join('\n') : '- （暂无预设参考答案，请结合学科标准核对）',
+    '',
+    '请继续按复习陪练模式：简洁抛出这道题（不主动给解题提示、不泄答案），等我作答后按重实质、不吹毛求疵的四档标准批改。',
+  ].join('\n');
+}
+
+type AiBatchStudyStyle = 'batch-qa' | 'scenario' | 'feynman';
+type AiBatchInputMode = 'voice' | 'silent';
+
+type AiBatchSlotItem = {
+  slot: number;
+  code: string;
+  cueId: string;
+  subjectName: string;
+  unit: string;
+  prompt: string;
+  markingPoints?: string[];
+  hitPoints?: number[];
+  missedPoints?: number[];
+  ratedGrade?: FsrsGrade;
+  isRetry?: boolean;
+};
+
+function buildChatGptAiBatchPrompt(
+  batchCues: StudyCue[],
+  style: AiBatchStudyStyle,
+  batchNumber: number,
+  remainingAfterBatch: number,
+  isFirstInSession: boolean,
+  retryCueIds: Set<string>,
+  inputMode: AiBatchInputMode,
+): string {
+  const styleDesc =
+    style === 'scenario'
+      ? '【场景串联模式】：把这批关联 CUE 编成 1–2 个连贯的真实场景/流程题或综合问答题，让我边聊边一次覆盖多个考点。'
+      : style === 'feynman'
+        ? '【费曼讲课模式（你按难易自主控节奏发问，我用自己的话讲，漏了先追问再定分）】：不需要角色扮演，保持自然直接的交流，不要提前剧透答案。本批全部题目都已经发给你了，**由你根据题目难易和篇幅自主决定每波抛几题**：简单定义/概念短题可以直接一次抛 4–6 题（甚至整批一次问完）让我一口气高效过掉；中等关联题一次抛 3–4 题；复杂多步机制/难题再拆成 1–2 题深挖。**核心规则：只要我某题大方向对、但漏了关键细节或某一步没说全，绝对不要直接判「模糊」更不要直接剧透答案跳去下一组！必须先针对我漏掉的那一点简短追问 1 句让我自己补全，等我补答后再决定给分**。'
+        : '【极速批量快问模式】：本批全部题目都已发给你，**由你根据难易自主控节奏**（简单短题可直接一次抛 4–6 题甚至全批，难题再拆 2–3 题），让我用一条语音/文字一口气答完；如果某题只是漏了一小点没说全，先简短追问 1 句让我补全再定分，定完分立刻抛下一波。';
+
+  const inputHint =
+    inputMode === 'silent'
+      ? '【当前环境：静音打字（上课/图书馆不便说话）】：请把问题拆成极简短问（每题只需我打 5–15 个关键词或短句即可作答），减少打字负担！'
+      : '【当前环境：语音口述 · 防语音识别误判铁律（极其重要！）】：我全程用语音转文字回答，ASR 经常出现**同音错字或漏字**（尤其是漏掉“不/没”等否定词，或把“相等”听成“消高”、把“互换”听成“变化”、把“动量”听成“速度”）。**绝对禁止直接把疑似语音识别错字/漏字/口误判成「1=忘了」！** 请务必结合我后半句的物理解释去还原真实意思；凡是前后矛盾、字面怪异或疑似漏了“不”字/关键词的回答，**必须先停下来用 1 句话跟我核实**（如“你刚才是不是想说总动能不为零 / 速度互换？”），绝不直接宣判 1/4 或跳去下一组！只有我明确说不会、或核实后仍坚持错误概念，才能判 1=忘了。';
+
+  const cardsBlock = batchCues
+    .map((cue, idx) => {
+      const code = `B${batchNumber}-${idx + 1}`;
+      const retryTag = retryCueIds.has(cue.id) ? ' 【错题回炉·请换角度复测】' : '';
+      const parts = [
+        `[${code}]${retryTag} [${cue.subjectName || '未分类'}${cue.unit ? ' · ' + cue.unit : ''}] ${cue.prompt}`,
+      ];
+      if (cue.subtitle) parts.push(`   补充：${cue.subtitle}`);
+      if (cue.answer) parts.push(`   参考答案（保密）：${cue.answer}`);
+      if (cue.markingPoints?.length) {
+        const numberedPts = cue.markingPoints.slice(0, 6).map((p, i) => `M${i + 1}:${p}`).join(' | ');
+        parts.push(`   关键得分点（保密·按 M1/M2… 编号核对）：${numberedPts}`);
+      }
+      if (cue.weakPoints?.length) {
+        const wpText = cue.weakPoints.slice(-2).map((w) => w.text).filter(Boolean).join('；');
+        if (wpText) parts.push(`   上次易错提醒（保密·请重点核查是否已克服）：${wpText}`);
+      }
+      return parts.join('\n');
+    })
+    .join('\n\n');
+
+  if (isFirstInSession) {
+    return [
+      `【JackYun AI 主导 CUE 复习 · 第 ${batchNumber} 批（共 ${batchCues.length} 题，后续还有 ${remainingAfterBatch} 题）】`,
+      '目标是帮我**真正搞懂并考场拿满分**，JackYun 在后台自动管理 FSRS 记忆曲线和间隔重练队列。请严格遵守：',
+      `1. 互动风格：${styleDesc}`,
+      `2. ${inputHint}`,
+      '3. 【英文学科必须双语提问（严禁把英文题翻成纯中文问！）】：',
+      '   - 凡是英文原题或 A-Level / IAL 学科（如 Computer Science / Physics / Math / IELTS），**提问必须保留英文原题干或关键英文专业术语**（例如 `Developer interface`、`Query processor`、`Referential integrity`、`UNIQUE constraint`），可在下方附 1 句简短中文辅助理解，**严禁把定义题或专业术语全部翻成中文问**！',
+      '   - 每题给出具体场景/前提条件，明确指出需要回答哪 1–2 个具体问题点，绝不剧透答案或得分点原文。短概念题每波 2–3 题，难题/推导题每波 1–2 题。',
+      '4. 【逐句核对原话 · OWTE 意译得分 · 区分未学/超纲 · 多轮追问】：',
+      '   - **严禁曲解或反诬我原话**：评分和讲解前必须逐字核对我刚才说的内容，我已经答对的观点（例如我已明确说出「减少冗余不一定查询更快」）绝不能反过来写成“你的误区”！',
+      '   - **真实考场 OWTE 原则**：除明确要求 `Define / 严格定义` 的题需要关键术语准确外，其余理解/解释/原理题**只要我用大白话说出了等价核心逻辑即算命中 `M+`，严禁八股文式死扣字眼**；次要半句只做考场加分提醒不死板判 `✗`。',
+      '   - **未学/超纲内容不扣分**：若我明确说明某知识点或符号「老师没教 / 我们没学过」（如 `ON UPDATE CASCADE`、扩展符号），这属于尚未教授的内容而非遗忘，**按我已学范围评定通过**，并可顺手用下方 `[[JY_EDIT: ...]]` 提议移出超纲采分点。',
+      '   - **没说全 / 只差半步 / 疑似语音识别错字的题**：先不要急着判分或写 `[[JY: ...]]`，无剧透连续追问/启发 1–3 轮帮我自己想出来。',
+      '   - **答错、混淆或有漏点的题——讲透再刹车（英文题必须给英文考场标准表达 + 关键词）**：',
+      '     ① 先按讲解前独立表现锁分并写入 `[[JY: ...]]`；',
+      '     ② **严禁只甩评分标准！** 先对照我原话点名哪里错了/漏了什么；',
+      '     ③ **英文学科必须同时给出：中文白话原理解释 + 英文考场标准定义/答案（Mark Scheme 级可直接照写）+ 核心英文关键词 + 1 个例子 + 1 句防坑口诀**；',
+      '     ④ **【硬性刹车】凡本轮有错题或漏点需要讲解，本条回复必须在此停住**，问我「明白了吗？」等我确认后再抛下一组新题。',
+      '5. 【严格明确的 A / B / C / D 四档评分标准 + 用户指定档位绝对优先】：',
+      '   - **A（秒过）**：首次独立作答即命中全部核心得分点（100% 或仅极微表述差异），无须追问、无概念错误；',
+      '   - **B（想起）**：经 1–2 轮追问/提示后自己想出核心点，或首次独立回答命中 ≥ 70% 核心得分点（只漏 1 个次要细节）；',
+      '   - **C（模糊）**：只答对部分（30%–65%）、存在明显概念混淆，或需要你讲解后才明白；',
+      '   - **D（忘了）**：完全答不上来 / 方向全错 / 直接说“不会”。',
+      '   - **【最高铁律 · 用户指定档位绝对优先】**：只要我明确说「这题给我评 A/B/C/D」或「改成绿的/通过」，**无条件以我指定的档位为准**，立刻按我要求输出 `[[JY: ...]]`！',
+      '   - **标有【错题回炉】的题**：换一个新场景复测，答对给 A/B 即可销掉错题。',
+      '6. 【机器同步协议 & CUE 修改提案（二次确认）】：每轮有最终定分的题时，在回复最后一行写入（核对上方 M1/M2 原文防串号）：',
+      `   [[JY: B${batchNumber}-1=A|M+1,2,3, B${batchNumber}-2=C(漏了平行作用线)|M+1|M-2,3]]`,
+      '   - 如果讨论中发现某张 CUE 题干有歧义、参考答案有误/过时、或含未学超纲采分点，先在正文跟我说明，并在末尾附上修改提案标签（只写要改的字段，采分点用英文分号 `;` 隔开），右侧工作台会弹出**二次确认对比卡片**等我同意后再写入题库：',
+      `   [[JY_EDIT: B${batchNumber}-1 | prompt=改进后的题干 | answer=改进后的参考答案 | points=采分点1; 采分点2 | reason=修改原因]]`,
+      '',
+      '--- 本批 CUE 题库（参考答案先保密）---',
+      cardsBlock,
+      '',
+      '请立刻按选定风格（英文题保留英文原题/关键术语）向我发起第一波提问！',
+    ].join('\n');
+  }
+
+  return [
+    `【JackYun AI 主导复习 · 续杯第 ${batchNumber} 批（共 ${batchCues.length} 题，后续还有 ${remainingAfterBatch} 题）】`,
+    `互动风格：${styleDesc}`,
+    inputHint,
+    `继续按刚才的规则（**英文学科必须保留英文原题干/关键术语发问，讲错必给中文原理 + 英文考场标准定义/答案 + 核心英文关键词**；严禁曲解我原话，除定义题外按 OWTE 意译得分；**未学/超纲内容按已学范围通过不扣分**；标有【错题回炉】换新场景复测；没说全先追问 1–3 轮；讲错后刹车等我确认再进下一组；**用户指定档位绝对优先**；同步标签用 A/B/C/D 如 [[JY: B${batchNumber}-1=A|M+1,2]]；发现 CUE 有误可附 [[JY_EDIT: B${batchNumber}-1 | prompt=... | answer=... | points=点1; 点2 | reason=...]] 供我二次确认）：`,
+    '',
+    '--- 本批 CUE 题库（参考答案先保密）---',
+    cardsBlock,
+    '',
+    '请直接开始本批第一波提问！',
+  ].join('\n');
+}
+
+/**
+ * Isolated 1-second focus timer badge so ticking every second NEVER re-renders
+ * CueStudyPage, KaTeX prompts, or CueAnswerCardPanel while typing.
+ */
+const CueFocusTimerBadge = memo(function CueFocusTimerBadge({
+  cueId,
+  active,
+  focusRef,
+  resetTick,
+}: {
+  cueId: string;
+  active: boolean;
+  focusRef: { current: Record<string, number> };
+  resetTick: number;
+}) {
+  const [seconds, setSeconds] = useState(() => focusRef.current[cueId] ?? 0);
+  useEffect(() => {
+    setSeconds(focusRef.current[cueId] ?? 0);
+  }, [cueId, focusRef, resetTick]);
+  useEffect(() => {
+    if (!active || !cueId) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && document.hasFocus()) {
+        const nextVal = Math.min(1800, (focusRef.current[cueId] ?? 0) + 1);
+        if (nextVal !== focusRef.current[cueId]) {
+          focusRef.current[cueId] = nextVal;
+          setSeconds(nextVal);
+        }
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [active, cueId, focusRef]);
+  const label = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  return (
+    <span title={active ? '当前 CUE 累计专注计时中' : '已暂停计时'} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-[var(--card-border)] bg-[var(--card)] px-2 text-[11px] font-medium tabular-nums text-[var(--muted-foreground)]">
+      <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-emerald-500' : 'bg-zinc-400'}`} />
+      {label}
+    </span>
+  );
+});
+
+function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, answerCards, onAnswerCompare, onAnswerCheck, onProgress, onAssessment, onMastered, onSuspend, onSnooze, onSkipToday, onImportance, onUpdateExamples, onRecordWeakPoints, onClearWeakPoint, onUpdateCuePatch, onCreateSplitCues, onDifficulty, reviews, starCues, starRecords, gameAccount, onShopAction, onClose, onComplete }: { transferLabels?:Record<string,string>; gameAccount?: CueGameAccount; onShopAction?: (action: CueShopAction) => void; starCues: StudyCue[]; starRecords: LearningRecord[]; reviews: CueReview[]; onDifficulty: (id: string, difficulty?: CueDifficulty) => void; task: LearningTask; cues: StudyCue[]; draft: CueStudyDraft; memos: CueMemo[]; onProgress: (draft: CueStudyDraft) => void; onAssessment: (cueId: string, status: LearningStatus, practice?: boolean, editPractice?: boolean, training?: CueTrainingEvidence, grade?: FsrsGrade, fsrsConfig?: CueFsrsConfig, extra?: { recallMode?: CueRecallMode; focusSeconds?: number; stuckStep?: string; nextVerifyPrompt?: string }) => void; onMastered: (cueId: string) => void; onSuspend?: (cueId: string) => void; onSnooze?: (cueId: string, days: number) => void; onSkipToday: (cueId: string, date: string, skip: boolean) => void; onImportance: (cueId: string, important: boolean) => void; onUpdateExamples?: (cueId: string, examples: CueExample[]) => void; onRecordWeakPoints?: (cueId: string, points: string[], source: 'answer-card' | 'ai-coach' | 'chatgpt' | 'manual') => void; onClearWeakPoint?: (cueId: string, text: string) => void; onUpdateCuePatch?: (cueId: string, patch: Partial<Pick<StudyCue, 'prompt' | 'answer' | 'stuckStep' | 'markingPoints'>>) => void; onCreateSplitCues?: (sourceCue: StudyCue, cards: Array<{ prompt: string; subtitle?: string; answer: string; markingPoints: string[] }>, suspendOriginal: boolean) => void; answerCards: CueAnswerCard[]; onAnswerCompare: (cue: StudyCue, text: string) => void; onAnswerCheck: (id: string, index: number, checked: boolean) => void; onClose: () => void; onComplete: (details: ReviewDetails, evidence: LearningSessionEvidence) => Promise<void> }) {
   const cueGameEnabled = useCueUniverseEnabled();
+  const [fsrsConfig] = useState<CueFsrsConfig>(() => loadCueFsrsConfig());
+  const [feynmanMode, setFeynmanMode] = useState(() => loadCueFsrsConfig().reviewMethod === 'feynman');
+  const [sidePanel, setSidePanel] = useState<'none' | 'examples' | 'coach' | 'toolkit'>('none');
+  const [confidenceByCue, setConfidenceByCue] = useState<Record<string, 'high' | 'mid' | 'low'>>({});
+  const [feynmanDraftByCue, setFeynmanDraftByCue] = useState<Record<string, string>>({});
+  const [lastGradeByCue, setLastGradeByCue] = useState<Record<string, FsrsGrade>>({});
+  const [recallModeByCue, setRecallModeByCue] = useState<Record<string, CueRecallMode>>({});
+  const [stuckStepDraft, setStuckStepDraft] = useState('');
+  const [nextVerifyDraft, setNextVerifyDraft] = useState('');
+  const focusSecondsByCueRef = useRef<Record<string, number> | null>(null);
+  if (focusSecondsByCueRef.current === null) {
+    const initial: Record<string, number> = {};
+    if (draft.focusSecondsByCue) {
+      for (const [cueId, sec] of Object.entries(draft.focusSecondsByCue)) {
+        if (typeof sec === 'number' && Number.isFinite(sec) && sec > 0) {
+          initial[cueId] = Math.min(1800, Math.round(sec));
+        }
+      }
+    }
+    focusSecondsByCueRef.current = initial;
+  }
+  const [timerResetTick, setTimerResetTick] = useState(0);
+  const [timerFocused, setTimerFocused] = useState(() => typeof document === 'undefined' ? true : document.visibilityState === 'visible' && document.hasFocus());
   const [starFeedback, setStarFeedback] = useState<CueStarFeedback>();
   const studyRef = useRef<HTMLDivElement>(null);
   const memoRef = useRef<HTMLTextAreaElement>(null);
@@ -333,7 +587,7 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
   const [ratingFeedback, setRatingFeedback] = useState<LearningStatus | null>(null);
   const [studyToolsOpen, setStudyToolsOpen] = useState(false);
   const [automaticPractice, setAutomaticPractice] = useState(true);
-  const [practicePolicy, setPracticePolicy] = useState(defaultCuePracticePolicy);
+  const [practicePolicy, setPracticePolicy] = useState<CuePracticePolicy>(() => loadCuePracticePolicy());
   const currentIndex = Math.min(index, Math.max(0, cues.length - 1));
   const [batchSize, setBatchSize] = useState(() => {
     const requested = Number.isInteger(draft.batchSize) && draft.batchSize! > 0 ? draft.batchSize! : 20;
@@ -371,6 +625,40 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
     stepCueId.current = current?.id;
     setRevealedStepCount(0);
   }, [current?.id]);
+
+  /* JACKYUN_DESKTOP_CUE_CONTEXT_SYNC */
+  useEffect(() => {
+    if (typeof window === 'undefined' || process.env.NEXT_PUBLIC_JACKYUN_DESKTOP !== '1') return;
+    if (!current) {
+      window.dispatchEvent(new CustomEvent('jackyun-desktop-context-change', { detail: { scopeKey: null, clear: true } }));
+      return;
+    }
+    const lines = [
+      current.subjectName ? `科目：${current.subjectName}` : '',
+      current.unit ? `单元：${current.unit}` : '',
+      `题目：${current.prompt}`,
+      current.subtitle ? `补充：${current.subtitle}` : '',
+      revealed && current.answer ? `参考答案：${current.answer}` : '',
+      revealed && current.markingPoints?.length ? `得分点：${current.markingPoints.join('；')}` : '',
+      !revealed ? '（当前学生尚未翻看答案，请优先引导回忆与启发，不要直接泄露全部答案）' : '',
+    ].filter(Boolean);
+    window.dispatchEvent(new CustomEvent('jackyun-desktop-context-change', {
+      detail: {
+        scopeKey: `cue:${current.id}`,
+        kind: 'cue',
+        context: lines.join('\n'),
+        contextLabel: `CUE · ${current.subjectName || '复习'}`,
+        subject: current.subjectName,
+        unit: current.unit,
+      },
+    }));
+  }, [current, revealed]);
+  useEffect(() => {
+    if (typeof window === 'undefined' || process.env.NEXT_PUBLIC_JACKYUN_DESKTOP !== '1') return;
+    return () => {
+      window.dispatchEvent(new CustomEvent('jackyun-desktop-context-change', { detail: { scopeKey: null, clear: true } }));
+    };
+  }, []);
   const practiceIds = cuePracticeDirectory(practice);
   const practiceCues = practiceIds.flatMap(id => { const cue = allCues.find(item => item.id === id); return cue ? [cue] : []; });
   const passedPracticeCount = Object.values(practice.results ?? {}).filter(result => result.status === 'stable').length;
@@ -386,13 +674,100 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
     setRatingFeedback(null); setRevealed(false); setSelectedChoice(undefined);
     queueMicrotask(() => studyRef.current?.focus());
   };
-  const priority = useMemo(() => current ? cueReviewPriority(current, reviews.filter(review => review.cueId === current.id)) : undefined, [current, reviews]);
+  // O(1) review history index by cueId to eliminate repeated O(N) scans across long sessions
+  const reviewsByCueId = useMemo(() => {
+    const map = new Map<string, CueReview[]>();
+    for (const rev of reviews) {
+      const list = map.get(rev.cueId);
+      if (list) list.push(rev);
+      else map.set(rev.cueId, [rev]);
+    }
+    return map;
+  }, [reviews]);
+  const currentCueHistory = useMemo(
+    () => (current ? reviewsByCueId.get(current.id) ?? [] : []),
+    [current, reviewsByCueId],
+  );
+  const priority = useMemo(() => (current ? cueReviewPriority(current, currentCueHistory) : undefined), [current, currentCueHistory]);
+  const currentCueMetrics = useMemo(
+    () => (current ? evaluateCueMemory(current, currentCueHistory, studyDate, fsrsConfig) : undefined),
+    [current, currentCueHistory, studyDate, fsrsConfig],
+  );
+  const gradePreviews = useMemo(
+    () => (current ? previewCueGrades(current, currentCueHistory, new Date(), fsrsConfig) : undefined),
+    [current, currentCueHistory, fsrsConfig],
+  );
   const currentMemo = current ? memos.find((memo) => memo.cueId === current.id) : undefined;
   const currentAnswer = current ? answerCards.find((card) => card.id === cueAnswerCardId(draft.id, current.id)) : undefined;
+  const currentPreviousAnswerCards = useMemo(
+    () => (current ? answerCards.filter((card) => card.cueId === current.id && card.sessionId !== draft.id && card.text.trim()).slice(-5).reverse() : []),
+    [answerCards, current?.id, draft.id],
+  );
   const activeAssessments = useMemo(() => Object.fromEntries(allCues.flatMap((cue) => assessments[cue.id] ? [[cue.id, assessments[cue.id]]] : [])) as Record<string, LearningStatus>, [assessments, allCues]);
   const assessedCount = Object.keys(activeAssessments).length;
   const visibleAssessedCount = cues.filter(cue => Boolean(assessments[cue.id])).length;
   const roundComplete = assessedCount > 0 && cues.every(cue => Boolean(assessments[cue.id]));
+  const practiceRef = useRef(practice);
+  practiceRef.current = practice;
+  const practicePolicyRef = useRef(practicePolicy);
+  practicePolicyRef.current = practicePolicy;
+  const [aiPlanning, setAiPlanning] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const recentRatingsRef = useRef<LearningStatus[]>([]);
+  const ratingsSinceAiRef = useRef(0);
+  const lastAutoAiAtRef = useRef(0);
+  const autoAiCallsRef = useRef(0);
+  const aiPlanAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => { aiPlanAbortRef.current?.abort(); }, []);
+  const activePracticeStrategy = useMemo(() => practicePolicy.trigger === 'adaptive' ? describeCuePracticeStrategy(practicePolicy) : null, [practicePolicy]);
+  const requestAiPracticePlan = useCallback(async (reason?: string, policyOverride?: CuePracticePolicy) => {
+    const activePolicy = policyOverride ?? practicePolicyRef.current;
+    if (activePolicy.trigger !== 'adaptive') return;
+    aiPlanAbortRef.current?.abort();
+    const controller = new AbortController();
+    aiPlanAbortRef.current = controller;
+    setAiPlanning(true);
+    setAiError('');
+    try {
+      const result = await planCuePracticeWithAi({
+        subjectName: task.subjectName,
+        taskTitle: task.title,
+        totalCues: cues.length,
+        assessedCount,
+        recentRatings: recentRatingsRef.current,
+        practice: practiceRef.current,
+        cues,
+        policy: activePolicy,
+        triggerReason: reason,
+      }, controller.signal);
+      if (controller.signal.aborted) return;
+      ratingsSinceAiRef.current = 0;
+      lastAutoAiAtRef.current = Date.now();
+      const currentPolicy = practicePolicyRef.current;
+      const currentAdaptive = resolveCuePracticeAdaptiveConfig(currentPolicy);
+      const nextPolicy: CuePracticePolicy = {
+        ...currentPolicy,
+        trigger: 'adaptive',
+        adaptive: {
+          ...currentAdaptive,
+          ...result.adaptivePatch,
+          userPrompt: currentAdaptive.userPrompt,
+          aiEnabled: currentAdaptive.aiEnabled,
+          aiAutoAdjustEvery: currentAdaptive.aiAutoAdjustEvery,
+        },
+      };
+      setPracticePolicy(nextPolicy);
+      saveCuePracticePolicy(nextPolicy);
+      setPractice((state) => rescheduleCuePractice(state, Date.now(), nextPolicy));
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setAiError(error instanceof Error ? error.message : 'AI 规划失败，已继续沿用当前策略。');
+    } finally {
+      if (aiPlanAbortRef.current === controller) {
+        setAiPlanning(false);
+      }
+    }
+  }, [assessedCount, cues, task.subjectName, task.title]);
   // Automatic retries enter through advance(), after the second rating.
   // A due timer or the first rating must leave the learner on the current card.
   const savingRef = useRef(false);
@@ -418,22 +793,134 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
   }, [allCues, draft.id, onComplete, task]);
   const advance = useCallback((destination: number) => {
     const target = practice.active ? cuePracticeReturnIndex(practice, cues.map(cue => cue.id), destination) : destination;
-    setPractice((state) => automaticPractice || state.mode ? enterCuePractice({ ...state, automaticReturnCueId: undefined }, Date.now(), current?.id, cues[target]?.id, state.mode, state.mode && roundComplete, practicePolicy, state.mode && roundComplete) : { ...state, active: undefined, rating: undefined, returnCueId: undefined, automaticReturnCueId: undefined });
+    setPractice((state) => automaticPractice || state.mode ? enterCuePractice({ ...state, automaticReturnCueId: undefined }, Date.now(), current?.id, cues[target]?.id, state.mode, roundComplete, practicePolicy, false, Boolean(state.mode)) : { ...state, active: undefined, rating: undefined, returnCueId: undefined, automaticReturnCueId: undefined });
     setRatingFeedback(null); setIndex(target); setRevealed(false); setSelectedChoice(undefined);
     queueMicrotask(() => studyRef.current?.focus());
   }, [current?.id, practice, cues, roundComplete, automaticPractice, practicePolicy]);
-  const rate = useCallback((status: LearningStatus, stay = false) => {
-    if (!current) return;
+  const currentCueId = current?.id;
+  useEffect(() => {
+    setStuckStepDraft(current?.stuckStep ?? '');
+    setNextVerifyDraft(current?.nextVerifyPrompt ?? '');
+  }, [current?.id]);
+  useEffect(() => {
+    const syncFocus = () => setTimerFocused(document.visibilityState === 'visible' && document.hasFocus());
+    syncFocus();
+    window.addEventListener('focus', syncFocus);
+    window.addEventListener('blur', syncFocus);
+    document.addEventListener('visibilitychange', syncFocus);
+    return () => {
+      window.removeEventListener('focus', syncFocus);
+      window.removeEventListener('blur', syncFocus);
+      document.removeEventListener('visibilitychange', syncFocus);
+    };
+  }, []);
+  const timerActive = Boolean(currentCueId) && timerFocused && !sessionShopOpen && !studyToolsOpen && groupSummaryIndex === null;
+  const currentRecallMode: CueRecallMode = current ? (recallModeByCue[current.id] ?? (sidePanel === 'coach' ? 'hinted' : 'independent')) : 'independent';
+  const [reRatingCueId, setReRatingCueId] = useState<string | null>(null);
+  const [cueNightMode, setCueNightMode] = useState<'auto' | 'dark' | 'light'>(() => {
+    try {
+      const saved = localStorage.getItem('jackyun_cue_night_mode_v1');
+      if (saved === 'dark' || saved === 'light' || saved === 'auto') return saved;
+    } catch { /* ignore */ }
+    return 'auto';
+  });
+  const isCueNightActive = useMemo(() => {
+    if (cueNightMode === 'dark') return true;
+    if (cueNightMode === 'light') return false;
+    const nowLocal = new Date();
+    const h = nowLocal.getHours();
+    const m = nowLocal.getMinutes();
+    return h >= 20 || h < 6 || (h === 6 && m < 30);
+  }, [cueNightMode]);
+  const cycleCueNightMode = useCallback(() => {
+    setCueNightMode((prev) => {
+      const next: 'auto' | 'dark' | 'light' = prev === 'auto' ? 'dark' : prev === 'dark' ? 'light' : 'auto';
+      try { localStorage.setItem('jackyun_cue_night_mode_v1', next); } catch { /* ignore */ }
+      return next;
+    });
+  }, []);
+  const cueNightStyle = useMemo<React.CSSProperties | undefined>(() => (
+    isCueNightActive
+      ? ({
+          '--background': '#000000',
+          '--foreground': '#e5edf8',
+          '--card': '#0d1017',
+          '--card-border': '#222836',
+          '--muted-foreground': '#94a3b8',
+          '--brand': '#60a5fa',
+          background: '#000000',
+          colorScheme: 'dark',
+        } as React.CSSProperties)
+      : undefined
+  ), [isCueNightActive]);
+  const ratedInCurrentRound = Boolean(current && !practice.active && assessments[current.id]);
+  const isLockedFromPreviousRoundToday = Boolean(
+    current
+    && !practice.active
+    && !assessments[current.id]
+    && current.lastReviewedAt
+    && dateKey(new Date(current.lastReviewedAt)) === studyDate
+    && cueActivityTag(current, studyDate) !== 'updated'
+  );
+  const isReRatingCurrent = Boolean(current && ratedInCurrentRound && reRatingCueId === current.id);
+  const isLockedReviewedToday = isLockedFromPreviousRoundToday || (ratedInCurrentRound && !isReRatingCurrent);
+  useEffect(() => {
+    setReRatingCueId(null);
+  }, [currentCueId]);
+
+  // Never allow suspended ("免复习") cards to remain in or re-enter the practice queue
+  useEffect(() => {
+    const suspendedIds = new Set(sourceCues.filter((c) => c.reviewSuspended === true).map((c) => c.id));
+    if (suspendedIds.size === 0) return;
+    setPractice((prev) => {
+      const hasSuspendedPending = prev.pending.some((item) => suspendedIds.has(item.cueId));
+      const activeIsSuspended = Boolean(prev.active && suspendedIds.has(prev.active));
+      if (!hasSuspendedPending && !activeIsSuspended) return prev;
+      return {
+        ...prev,
+        pending: prev.pending.filter((item) => !suspendedIds.has(item.cueId)),
+        excludedCueIds: [...new Set([...(prev.excludedCueIds ?? []), ...suspendedIds])],
+        ...(activeIsSuspended
+          ? {
+              active: undefined,
+              mode: false,
+              rating: undefined,
+              returnCueId: undefined,
+              automaticBatch: undefined,
+              automaticBatchIndex: undefined,
+              automaticReturnCueId: undefined,
+            }
+          : {}),
+      };
+    });
+  }, [sourceCues]);
+  const rate = useCallback((status: LearningStatus, stay = false, grade?: FsrsGrade) => {
+    if (!current || isLockedReviewedToday) return;
+    setReRatingCueId(null);
+    const effectiveGrade: FsrsGrade = grade ?? (status === 'unclear' ? 1 : status === 'partial' ? 2 : 3);
     const saved = practice.active ? practice.rating : assessments[current.id];
-    if (saved === status && stay) { setRatingFeedback(status); return; }
-    if (saved === status) {
+    const savedGrade = lastGradeByCue[current.id];
+    if (saved === status && (!grade || savedGrade === effectiveGrade) && stay) { setRatingFeedback(status); return; }
+    if (saved === status && (!grade || savedGrade === effectiveGrade)) {
       const destination = practice.active ? currentIndex : (() => { const next = cueRatingDestination(groupCues.map((cue) => cue.id), currentIndex - groupStart, assessments, status); return next === null ? currentIndex : next + groupStart; })();
       advance(destination ?? currentIndex);
       return;
     }
     const fresh = saved === undefined;
     const finishesGroup = !practice.active && fresh && groupCues.every((cue) => cue.id === current.id || assessments[cue.id]);
-    onAssessment(current.id, status, Boolean(practice.active), Boolean(practice.active && !fresh), trainingEvidence[current.id]);
+    const currentFocusSeconds = focusSecondsByCueRef.current?.[current.id] ?? 0;
+    const extraAssessment = {
+      recallMode: currentRecallMode,
+      focusSeconds: currentFocusSeconds,
+      ...(stuckStepDraft !== (current.stuckStep ?? '') ? { stuckStep: stuckStepDraft } : {}),
+      ...(nextVerifyDraft !== (current.nextVerifyPrompt ?? '') ? { nextVerifyPrompt: nextVerifyDraft } : {}),
+    };
+    onAssessment(current.id, status, Boolean(practice.active), Boolean(practice.active && !fresh), trainingEvidence[current.id], effectiveGrade, fsrsConfig, extraAssessment);
+    if (currentFocusSeconds >= 5 && focusSecondsByCueRef.current && current.id in focusSecondsByCueRef.current) {
+      delete focusSecondsByCueRef.current[current.id];
+      setTimerResetTick((n) => n + 1);
+    }
+    setLastGradeByCue((prev) => ({ ...prev, [current.id]: effectiveGrade }));
     setPractice((state) => {
       const rated = finishAutomaticCuePractice(rateCuePractice(state, current.id, status, fresh, Date.now(), Math.random, practicePolicy), status);
       return !practice.active && state.automaticReturnCueId === current.id ? { ...rated, automaticReturnCueId: undefined } : rated;
@@ -443,7 +930,49 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
     if (finishesGroup) { setGroupSummaryIndex(groupIndex); setRatingFeedback(null); setStudyToolsOpen(false); }
     setRatingFeedback(status);
     setStarFeedback((previous) => ({ id: (previous?.id ?? 0) + 1, cueId: current.id, status, retrieval: fresh }));
-  }, [trainingEvidence, assessments, cues, current, currentIndex, onAssessment, practice, advance, practicePolicy, groupCues, groupIndex, groupStart]);
+    if (fresh) {
+      recentRatingsRef.current = [...recentRatingsRef.current.slice(-19), status];
+      ratingsSinceAiRef.current += 1;
+      if (automaticPractice && practicePolicy.trigger === 'adaptive' && !aiPlanning && autoAiCallsRef.current < 3) {
+        const adaptive = resolveCuePracticeAdaptiveConfig(practicePolicy);
+        const nowMs = Date.now();
+        if (adaptive.aiEnabled && nowMs - lastAutoAiAtRef.current >= 180_000 && ratingsSinceAiRef.current >= 6) {
+          const hasPendingAfter = practiceRef.current.pending.length > 0 || status !== 'stable';
+          const bottleneck = adaptive.aiAssistOnBottleneck !== false
+            ? evaluateCuePracticeBottleneck(practiceRef.current, recentRatingsRef.current)
+            : { isBottleneck: false };
+          const shouldByCount = adaptive.aiAutoAdjustEvery >= 8 && ratingsSinceAiRef.current >= adaptive.aiAutoAdjustEvery && hasPendingAfter;
+          if (bottleneck.isBottleneck || shouldByCount) {
+            ratingsSinceAiRef.current = 0;
+            lastAutoAiAtRef.current = nowMs;
+            autoAiCallsRef.current += 1;
+            const reason = bottleneck.isBottleneck
+              ? (bottleneck.reason || '检测到学习瓶颈，由 AI 协助优化重练规划')
+              : `已完成 ${adaptive.aiAutoAdjustEvery} 次作答，例行复盘并微调重练策略`;
+            window.setTimeout(() => { void requestAiPracticePlan(reason); }, 80);
+          }
+        }
+      }
+    }
+  }, [trainingEvidence, assessments, cues, current, currentIndex, onAssessment, practice, advance, practicePolicy, groupCues, groupIndex, groupStart, lastGradeByCue, fsrsConfig, aiPlanning, requestAiPracticePlan, currentRecallMode, stuckStepDraft, nextVerifyDraft, isLockedReviewedToday]);
+  const suspendCurrent = useCallback(() => {
+    if (!current || !onSuspend) return;
+    const id = current.id;
+    onSuspend(id);
+    setPractice(previous => ({ ...previous, pending: previous.pending.filter(item => item.cueId !== id), excludedCueIds: [...new Set([...(previous.excludedCueIds ?? []), id])], active: previous.active === id ? undefined : previous.active, mode: false, rating: undefined, returnCueId: undefined, automaticBatch: undefined, automaticBatchIndex: undefined, automaticReturnCueId: undefined }));
+    setHiddenCueIds(previous => [...new Set([...previous, id])]);
+    setIndex(Math.min(currentIndex, Math.max(0, cues.length - 2))); setRevealed(false); setSelectedChoice(undefined); setRatingFeedback(null); setGroupSummaryIndex(null);
+    queueMicrotask(() => studyRef.current?.focus());
+  }, [current, currentIndex, cues.length, onSuspend]);
+  const snoozeCurrent = useCallback((days = 7) => {
+    if (!current || !onSnooze) return;
+    const id = current.id;
+    onSnooze(id, days);
+    setPractice(previous => ({ ...previous, pending: previous.pending.filter(item => item.cueId !== id), excludedCueIds: [...new Set([...(previous.excludedCueIds ?? []), id])], active: previous.active === id ? undefined : previous.active, mode: false, rating: undefined, returnCueId: undefined, automaticBatch: undefined, automaticBatchIndex: undefined, automaticReturnCueId: undefined }));
+    setHiddenCueIds(previous => [...new Set([...previous, id])]);
+    setIndex(Math.min(currentIndex, Math.max(0, cues.length - 2))); setRevealed(false); setSelectedChoice(undefined); setRatingFeedback(null); setGroupSummaryIndex(null);
+    queueMicrotask(() => studyRef.current?.focus());
+  }, [current, currentIndex, cues.length, onSnooze]);
   const markMastered = useCallback(async () => {
     if (!current || isSiteDialogOpen()) return;
     const id = current.id;
@@ -507,7 +1036,7 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
     setGroupSummaryIndex(null);
     setRatingFeedback(null);
     if (practice.active || practice.mode) { advance(practice.active ? currentIndex : Math.min(cues.length - 1, currentIndex + offset)); return; }
-    if (offset > 0 && currentIndex === groupEnd - 1 && groupIndex < groupCount - 1) { setIndex(groupEnd); setRevealed(false); setSelectedChoice(undefined); queueMicrotask(() => studyRef.current?.focus()); return; }
+    if (offset > 0) { advance(Math.min(cues.length - 1, currentIndex + 1)); return; }
     if (offset < 0 && currentIndex === groupStart && groupIndex > 0) { setIndex(groupStart - 1); setRevealed(false); setSelectedChoice(undefined); queueMicrotask(() => studyRef.current?.focus()); return; }
     setPractice((state) => ({ ...state, mode: false, active: undefined, rating: undefined, returnCueId: undefined, automaticReturnCueId: undefined }));
     setIndex((value) => Math.min(groupEnd - 1, Math.max(groupStart, value + offset)));
@@ -540,9 +1069,547 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
     }
   }, [currentIndex]);
   useEffect(() => { if (memoOpen) queueMicrotask(() => memoRef.current?.focus()); }, [index, memoOpen]);
+  const buildDraftSnapshot = useCallback((): CueStudyDraft => {
+    const pendingFocus = focusSecondsByCueRef.current ?? {};
+    return {
+      trainingEvidence,
+      id: draft.id,
+      task,
+      cueIds: allCues.map((cue) => cue.id),
+      batchSize,
+      index: currentIndex,
+      revealed,
+      revealedStepCount,
+      ...(selectedChoice !== undefined ? { selectedChoice } : {}),
+      assessments: activeAssessments,
+      priorStatuses: draft.priorStatuses,
+      startedAt: draft.startedAt,
+      shuffled,
+      hiddenCueIds,
+      practice,
+      ...(Object.keys(pendingFocus).length ? { focusSecondsByCue: { ...pendingFocus } } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+  }, [trainingEvidence, activeAssessments, allCues, hiddenCueIds, currentIndex, batchSize, draft.id, draft.priorStatuses, draft.startedAt, revealed, revealedStepCount, selectedChoice, shuffled, task, practice]);
+  const latestDraftSnapshotRef = useRef(buildDraftSnapshot);
+  latestDraftSnapshotRef.current = buildDraftSnapshot;
+  const latestOnProgressRef = useRef(onProgress);
+  latestOnProgressRef.current = onProgress;
   useEffect(() => {
-    onProgress({ trainingEvidence, id: draft.id, task, cueIds: allCues.map((cue) => cue.id), batchSize, index: currentIndex, revealed, revealedStepCount, ...(selectedChoice !== undefined ? { selectedChoice } : {}), assessments: activeAssessments, priorStatuses: draft.priorStatuses, startedAt: draft.startedAt, shuffled, hiddenCueIds, practice, updatedAt: new Date().toISOString() });
-  }, [trainingEvidence, activeAssessments, allCues, hiddenCueIds, currentIndex, batchSize, draft.id, draft.priorStatuses, draft.startedAt, onProgress, revealed, revealedStepCount, selectedChoice, shuffled, task, practice]);
+    onProgress(buildDraftSnapshot());
+  }, [buildDraftSnapshot, onProgress]);
+  useEffect(() => {
+    const flushFocusDraft = () => {
+      if (Object.keys(focusSecondsByCueRef.current ?? {}).length > 0) {
+        latestOnProgressRef.current(latestDraftSnapshotRef.current());
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushFocusDraft();
+    };
+    window.addEventListener('beforeunload', flushFocusDraft);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('beforeunload', flushFocusDraft);
+      document.removeEventListener('visibilitychange', onVisibility);
+      flushFocusDraft();
+    };
+  }, []);
+  const [chatGptLinked, setChatGptLinked] = useState(false);
+  const [chatGptSending, setChatGptSending] = useState(false);
+  const [companionOnline, setCompanionOnline] = useState<boolean | null>(null);
+  const [chatGptNotice, setChatGptNotice] = useState<string | null>(null);
+  const chatGptFirstSentRef = useRef(false);
+  const chatGptCmdSeqRef = useRef(0);
+  const pendingAutoSendChatGptRef = useRef<{ fromCueId: string } | null>(null);
+  const [aiBatchActive, setAiBatchActive] = useState(false);
+  const [aiBatchModalOpen, setAiBatchModalOpen] = useState(false);
+  const [aiBatchStyle, setAiBatchStyle] = useState<AiBatchStudyStyle>('feynman');
+  const [aiBatchInputMode, setAiBatchInputMode] = useState<AiBatchInputMode>('voice');
+  const [aiBatchSize, setAiBatchSize] = useState(10);
+  const [aiBatchItems, setAiBatchItems] = useState<AiBatchSlotItem[]>([]);
+  const [aiBatchNumber, setAiBatchNumber] = useState(0);
+  const aiBatchFirstSentRef = useRef(false);
+  const aiBatchHydratedRef = useRef(false);
+
+  // Persist & restore active AI-led Feynman batch across app restarts / reinstalls
+  useEffect(() => {
+    let cancelled = false;
+    try {
+      const raw = window.localStorage.getItem('jackyun_cue_ai_batch_state_v1');
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved && saved.active && Array.isArray(saved.items) && saved.items.length > 0) {
+          setAiBatchActive(true);
+          if (saved.style === 'feynman' || saved.style === 'batch-qa' || saved.style === 'scenario') setAiBatchStyle(saved.style);
+          if (saved.inputMode === 'voice' || saved.inputMode === 'silent') setAiBatchInputMode(saved.inputMode);
+          if (Number.isInteger(saved.size) && saved.size >= 4) setAiBatchSize(saved.size);
+          setAiBatchItems(saved.items);
+          setAiBatchNumber(Number.isInteger(saved.batchNumber) && saved.batchNumber > 0 ? saved.batchNumber : 1);
+          setChatGptLinked(true);
+          aiBatchFirstSentRef.current = true;
+          chatGptFirstSentRef.current = true;
+        }
+      }
+    } catch { /* ignore */ }
+    // Also hydrate from persistent backend disk state (survives app delete/reinstall & localStorage wipe)
+    fetch('/__desktop/v1/companion/cue-quiz/status?afterCmdSeq=9999999999999', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        const meta = data?.sessionMeta;
+        if (meta && meta.active && meta.sessionMode === 'ai-batch' && Array.isArray(meta.batchItems) && meta.batchItems.length > 0) {
+          setAiBatchActive(true);
+          if (meta.aiStyle === 'feynman' || meta.aiStyle === 'batch-qa' || meta.aiStyle === 'scenario') setAiBatchStyle(meta.aiStyle);
+          if (meta.aiInputMode === 'voice' || meta.aiInputMode === 'silent') setAiBatchInputMode(meta.aiInputMode);
+          setAiBatchItems(meta.batchItems);
+          setAiBatchNumber(Number.isInteger(meta.batchNumber) && meta.batchNumber > 0 ? meta.batchNumber : 1);
+          setChatGptLinked(true);
+          aiBatchFirstSentRef.current = true;
+          chatGptFirstSentRef.current = true;
+        }
+      })
+      .catch(() => { /* ignore */ })
+      .finally(() => {
+        if (!cancelled) aiBatchHydratedRef.current = true;
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!aiBatchHydratedRef.current) return;
+    try {
+      if (aiBatchActive && aiBatchItems.length > 0) {
+        window.localStorage.setItem('jackyun_cue_ai_batch_state_v1', JSON.stringify({
+          active: true,
+          style: aiBatchStyle,
+          inputMode: aiBatchInputMode,
+          size: aiBatchSize,
+          batchNumber: aiBatchNumber || 1,
+          items: aiBatchItems,
+          updatedAt: Date.now(),
+        }));
+      } else {
+        window.localStorage.removeItem('jackyun_cue_ai_batch_state_v1');
+      }
+    } catch { /* ignore */ }
+  }, [aiBatchActive, aiBatchInputMode, aiBatchItems, aiBatchNumber, aiBatchSize, aiBatchStyle]);
+  const chatGptNoticeTimerRef = useRef<number | null>(null);
+  const showChatGptNotice = useCallback((msg: string, ms = 3600) => {
+    setChatGptNotice(msg);
+    if (chatGptNoticeTimerRef.current) window.clearTimeout(chatGptNoticeTimerRef.current);
+    chatGptNoticeTimerRef.current = window.setTimeout(() => setChatGptNotice(null), ms);
+  }, []);
+  const pushCueToChatGpt = useCallback(async (targetCue: StudyCue, targetIndex: number, totalCount: number, mode: 'reuse' | 'new' = 'reuse') => {
+    const isFirst = !chatGptFirstSentRef.current;
+    const promptText = buildChatGptCueQuizPrompt(targetCue, targetIndex, totalCount, isFirst);
+    setChatGptSending(true);
+    try {
+      const res = await fetch('/__desktop/v1/companion/cue-quiz/push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cueId: targetCue.id,
+          subjectName: targetCue.subjectName || '',
+          unit: targetCue.unit || '',
+          index: targetIndex,
+          total: totalCount,
+          cardPrompt: targetCue.prompt,
+          promptText,
+          mode,
+          isFirstInSession: isFirst,
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      chatGptFirstSentRef.current = true;
+      setChatGptLinked(true);
+      setCompanionOnline(Boolean(data.companionOnline));
+      if (data.companionOnline) {
+        showChatGptNotice(`已发送到 ChatGPT（第 ${targetIndex + 1}/${totalCount} 题），可在 ChatGPT 悬浮条直接判分或切题`);
+      } else {
+        try { await navigator.clipboard.writeText(promptText); } catch { /* ignore */ }
+        showChatGptNotice('已加入推送队列并复制到剪贴板（请确认 Chrome 的 JackYun Companion 插件已开启）', 5000);
+      }
+    } catch {
+      try {
+        await navigator.clipboard.writeText(promptText);
+        showChatGptNotice('已复制 ChatGPT 考官提示词到剪贴板，粘贴到 ChatGPT 即可开考');
+      } catch {
+        showChatGptNotice('发送失败：请确认 JackYun Desktop 与浏览器插件正在运行');
+      }
+    } finally {
+      setChatGptSending(false);
+    }
+  }, [showChatGptNotice]);
+  const rateCueById = useCallback((targetCueId: string, status: LearningStatus, grade: FsrsGrade) => {
+    const cleanId = String(targetCueId || '').trim();
+    if (!cleanId) return;
+    const isRetryCard = practice.pending.some((item) => item.cueId === cleanId);
+    const alreadyAssessed = Boolean(assessments[cleanId]);
+    const fresh = !alreadyAssessed || isRetryCard;
+    // Preserve original main-round assessment when passing a spaced-retry card (same contract as classic mode)
+    if (!isRetryCard || !alreadyAssessed) {
+      setAssessments((prev) => ({ ...prev, [cleanId]: status }));
+    }
+    setLastGradeByCue((prev) => ({ ...prev, [cleanId]: grade }));
+    // Wire into intra-session spaced retry queue so unclear/partial enters practice.pending and stable clears it!
+    setPractice((state) => {
+      const next = rateCuePractice(state, cleanId, status, fresh, Date.now(), Math.random, practicePolicy);
+      if (isRetryCard && status === 'stable') {
+        const prevRes = state.results?.[cleanId];
+        return {
+          ...next,
+          results: {
+            ...next.results,
+            [cleanId]: {
+              status: 'stable',
+              attempts: (prevRes?.attempts ?? 0) + 1,
+              reviewedAt: Date.now(),
+              passes: (prevRes?.passes ?? 0) + 1,
+              consecutiveFailures: 0,
+            },
+          },
+        };
+      }
+      return next;
+    });
+    onAssessment(cleanId, status, isRetryCard, false, trainingEvidence[cleanId], grade, fsrsConfig, {
+      recallMode: currentRecallMode,
+    });
+  }, [assessments, currentRecallMode, fsrsConfig, onAssessment, practice.pending, practicePolicy, trainingEvidence]);
+  const switchToClassicMode = useCallback(() => {
+    setAiBatchActive(false);
+    setAiBatchModalOpen(false);
+    setRevealed(false);
+    setSelectedChoice(undefined);
+    const firstUnratedIdx = cues.findIndex((c) => !assessments[c.id] && !c.reviewSuspended);
+    if (firstUnratedIdx >= 0) {
+      setIndex(firstUnratedIdx);
+      showChatGptNotice(
+        `已切回经典翻卡 · 自动定位到第 ${firstUnratedIdx + 1} 题${practice.pending.length ? `（含 ${practice.pending.length} 道待回炉错题）` : ''}`,
+        4000,
+      );
+    } else if (practice.pending.length > 0) {
+      setPractice((state) => enterCuePractice(state, Date.now(), undefined, cues[currentIndex]?.id, true, true, practicePolicy));
+      showChatGptNotice(`主队列已全部完成，自动进入经典错题重练（剩余 ${practice.pending.length} 题）`, 4000);
+    } else {
+      showChatGptNotice('已切回经典翻卡模式（本轮 CUE 已全部完成）', 3200);
+    }
+  }, [assessments, cues, currentIndex, practice.pending.length, practicePolicy, showChatGptNotice]);
+  const launchAiBatchSession = useCallback(async (styleOverride?: AiBatchStudyStyle, isNextBatch = false) => {
+    const activeStyle = styleOverride ?? aiBatchStyle;
+    if (styleOverride) setAiBatchStyle(styleOverride);
+    const now = Date.now();
+    const cueById = new Map(cues.map((c) => [c.id, c]));
+    const unrated = cues.filter((c) => !assessments[c.id] && !c.reviewSuspended);
+
+    // Pull due spaced-retry cards from practice.pending (or all pending retries once fresh cards are exhausted)
+    const dueRetryCues = practice.pending
+      .filter((item) => unrated.length === 0 || cuePracticeIsDue(practice, item, now, practicePolicy))
+      .map((item) => cueById.get(item.cueId))
+      .filter((c): c is StudyCue => Boolean(c && !c.reviewSuspended));
+
+    const maxBatch = Math.max(2, Math.min(12, aiBatchSize));
+    const retryTakeCount = unrated.length === 0 ? maxBatch : Math.min(2, dueRetryCues.length, Math.max(1, Math.floor(maxBatch / 3)));
+    const pickedRetries = dueRetryCues.slice(0, retryTakeCount);
+    const retryIdSet = new Set(pickedRetries.map((c) => c.id));
+
+    // Fill remaining slots with fresh unrated cards clustered by subject/unit
+    const freshPool = unrated.filter((c) => !retryIdSet.has(c.id));
+    const anchor = (current && !assessments[current.id] && !retryIdSet.has(current.id) ? current : freshPool[0]) ?? pickedRetries[0];
+    const prioritizedFresh = anchor
+      ? [
+          ...freshPool.filter((c) => c.subjectName === anchor.subjectName && c.unit === anchor.unit),
+          ...freshPool.filter((c) => c.subjectName === anchor.subjectName && c.unit !== anchor.unit),
+          ...freshPool.filter((c) => c.subjectName !== anchor.subjectName),
+        ]
+      : freshPool;
+    const pickedFresh = prioritizedFresh.slice(0, Math.max(0, maxBatch - pickedRetries.length));
+    const selected = [...pickedRetries, ...pickedFresh];
+
+    if (!selected.length) {
+      showChatGptNotice('本轮全部 CUE 及错题回炉均已通关！记得点击顶部「保存」记录成绩', 5000);
+      return;
+    }
+
+    const remainingAfter = Math.max(0, (freshPool.length - pickedFresh.length) + Math.max(0, practice.pending.length - pickedRetries.length));
+    const nextBatchNum = isNextBatch ? aiBatchNumber + 1 : 1;
+    const isFirst = !isNextBatch || !aiBatchFirstSentRef.current;
+    const promptText = buildChatGptAiBatchPrompt(selected, activeStyle, nextBatchNum, remainingAfter, isFirst, retryIdSet, aiBatchInputMode);
+    const batchItems: AiBatchSlotItem[] = selected.map((c, i) => ({
+      slot: i + 1,
+      code: `B${nextBatchNum}-${i + 1}`,
+      cueId: c.id,
+      subjectName: c.subjectName || '',
+      unit: c.unit || '',
+      prompt: c.prompt,
+      ...(c.markingPoints?.length ? { markingPoints: c.markingPoints.slice(0, 6) } : {}),
+      ...(retryIdSet.has(c.id) ? { isRetry: true } : {}),
+    }));
+
+    setChatGptSending(true);
+    setAiBatchModalOpen(false);
+    try {
+      const res = await fetch('/__desktop/v1/companion/cue-quiz/push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionMode: 'ai-batch',
+          aiStyle: activeStyle,
+          aiInputMode: aiBatchInputMode,
+          batchNumber: nextBatchNum,
+          cueId: selected[0].id,
+          subjectName: anchor?.subjectName || 'AI 主导复习',
+          unit: anchor?.unit || `第 ${nextBatchNum} 批`,
+          index: Math.max(0, cues.length - freshPool.length),
+          total: cues.length,
+          cardPrompt: `AI 主导第 ${nextBatchNum} 批 · ${selected.length} 题${pickedRetries.length ? `（含 ${pickedRetries.length} 题回炉）` : ''}`,
+          promptText,
+          batchItems,
+          remainingCount: remainingAfter,
+          mode: 'reuse',
+          isFirstInSession: isFirst,
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      aiBatchFirstSentRef.current = true;
+      chatGptFirstSentRef.current = true;
+      setAiBatchActive(true);
+      setAiBatchItems(batchItems);
+      setAiBatchNumber(nextBatchNum);
+      setChatGptLinked(true);
+      setCompanionOnline(Boolean(data.companionOnline));
+      if (data.companionOnline) {
+        showChatGptNotice(
+          `已推送第 ${nextBatchNum} 批（${selected.length} 题${pickedRetries.length ? `，含 ${pickedRetries.length} 题错题回炉` : ''}）到 ChatGPT`,
+          4500,
+        );
+      } else {
+        try { await navigator.clipboard.writeText(promptText); } catch { /* ignore */ }
+        showChatGptNotice(`已复制第 ${nextBatchNum} 批（${selected.length} 题）AI 提示词到剪贴板（请确认 Chrome 的 JackYun Companion 插件已开启）`, 5000);
+      }
+    } catch {
+      try {
+        await navigator.clipboard.writeText(promptText);
+        setAiBatchActive(true);
+        setAiBatchItems(batchItems);
+        setAiBatchNumber(nextBatchNum);
+        showChatGptNotice(`已复制第 ${nextBatchNum} 批（${selected.length} 题）AI 主导提示词到剪贴板`);
+      } catch {
+        showChatGptNotice('发送失败：请确认 JackYun Desktop 与浏览器插件正在运行');
+      }
+    } finally {
+      setChatGptSending(false);
+    }
+  }, [aiBatchInputMode, aiBatchNumber, aiBatchSize, aiBatchStyle, assessments, cues, current, practice, practicePolicy, showChatGptNotice]);
+  const chatGptLatestRef = useRef({ current, currentIndex, total: cues.length, move, rate, rateCueById, skipCurrentCue, setRevealed, launchAiBatchSession, submit, activeAssessments, sourceCues });
+  chatGptLatestRef.current = { current, currentIndex, total: cues.length, move, rate, rateCueById, skipCurrentCue, setRevealed, launchAiBatchSession, submit, activeAssessments, sourceCues };
+  useEffect(() => {
+    const pending = pendingAutoSendChatGptRef.current;
+    if (!pending || !current) return;
+    // Strictly require the card to have actually changed before auto-sending so we never re-send the previous card
+    if (current.id === pending.fromCueId) return;
+    pendingAutoSendChatGptRef.current = null;
+    void pushCueToChatGpt(current, currentIndex, cues.length);
+  }, [current?.id, current, currentIndex, cues.length, pushCueToChatGpt]);
+  // Always keep ChatGPT CUE HUD progress & full prompt synced when user navigates/rates inside Desktop CUE Study Page
+  useEffect(() => {
+    if (aiBatchActive) return;
+    if (!current || (!chatGptLinked && !companionOnline)) return;
+    const ctrl = new AbortController();
+    const promptText = buildChatGptCueQuizPrompt(current, currentIndex, cues.length, !chatGptFirstSentRef.current);
+    fetch('/__desktop/v1/companion/cue-quiz/sync-meta', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        active: true,
+        sessionMode: 'single',
+        cueId: current.id,
+        subjectName: current.subjectName || '',
+        unit: current.unit || '',
+        index: currentIndex,
+        total: cues.length,
+        cardPrompt: current.prompt,
+        promptText,
+      }),
+      signal: ctrl.signal,
+    }).catch(() => {});
+    return () => ctrl.abort();
+  }, [aiBatchActive, chatGptLinked, companionOnline, current, current?.id, current?.prompt, current?.subjectName, current?.unit, currentIndex, cues.length]);
+  useEffect(() => {
+    let stopped = false;
+    let lastBootId = '';
+    const pollStatus = async () => {
+      try {
+        const res = await fetch(`/__desktop/v1/companion/cue-quiz/status?afterCmdSeq=${chatGptCmdSeqRef.current}`);
+        if (!res.ok || stopped) return;
+        const data = await res.json();
+        if (stopped) return;
+        if (typeof data.serverBootId === 'string' && data.serverBootId && lastBootId && data.serverBootId !== lastBootId) {
+          chatGptCmdSeqRef.current = 0;
+        }
+        if (typeof data.serverBootId === 'string' && data.serverBootId) {
+          lastBootId = data.serverBootId;
+        }
+        setCompanionOnline(Boolean(data.companionOnline));
+        const rawCmds = Array.isArray(data.pendingCommands)
+          ? data.pendingCommands
+          : (data.pendingCommand ? [data.pendingCommand] : []);
+        const freshCmds = rawCmds.filter((c: { seq?: number } | null) => c && typeof c.seq === 'number' && c.seq > chatGptCmdSeqRef.current);
+        if (!freshCmds.length) return;
+        chatGptCmdSeqRef.current = freshCmds[freshCmds.length - 1].seq;
+
+        let syncedRateCount = 0;
+        for (const cmd of freshCmds) {
+          const latest = chatGptLatestRef.current;
+          const fromCueId = latest.current?.id || String(cmd.cueId || '');
+          if (cmd.type === 'next') {
+            if (cmd.autoSendNext === true) pendingAutoSendChatGptRef.current = { fromCueId };
+            latest.move(1);
+          } else if (cmd.type === 'prev') {
+            if (cmd.autoSendNext === true) pendingAutoSendChatGptRef.current = { fromCueId };
+            latest.move(-1);
+          } else if (cmd.type === 'skip') {
+            if (cmd.autoSendNext === true) pendingAutoSendChatGptRef.current = { fromCueId };
+            latest.skipCurrentCue();
+          } else if (cmd.type === 'send-current' && latest.current) {
+            setChatGptLinked(true);
+            void pushCueToChatGpt(latest.current, latest.currentIndex, latest.total);
+          } else if (cmd.type === 'rate' && (cmd.status === 'stable' || cmd.status === 'partial' || cmd.status === 'unclear')) {
+            const grade = (cmd.grade === 1 || cmd.grade === 2 || cmd.grade === 3 || cmd.grade === 4 ? cmd.grade : 3) as FsrsGrade;
+            const targetCueId = String(cmd.cueId || '').trim();
+            const isCurrentCard = !targetCueId || targetCueId === latest.current?.id;
+            const shouldSendNext = cmd.autoSendNext === true && latest.currentIndex < latest.total - 1;
+            if (shouldSendNext) {
+              pendingAutoSendChatGptRef.current = { fromCueId };
+            }
+            syncedRateCount += 1;
+            if (isCurrentCard && freshCmds.length === 1) {
+              latest.setRevealed(true);
+              latest.rate(cmd.status, false, grade);
+              if (cmd.advanceAfter !== false && latest.currentIndex < latest.total - 1) {
+                window.setTimeout(() => {
+                  if (chatGptLatestRef.current.current?.id === fromCueId) {
+                    chatGptLatestRef.current.move(1);
+                  }
+                }, 90);
+              }
+            } else {
+              // Batch or out-of-band rating (e.g. multiple "仅记录" queued while Desktop was backgrounded):
+              // persist directly to the exact cmd.cueId so zero ratings are ever lost or misapplied!
+              latest.rateCueById(targetCueId || fromCueId, cmd.status, grade);
+              if (cmd.advanceAfter !== false && latest.currentIndex < latest.total - 1) {
+                latest.move(1);
+              }
+            }
+          } else if (cmd.type === 'batch-rate' && Array.isArray(cmd.ratings) && cmd.ratings.length > 0) {
+            const validRatings = cmd.ratings.filter(
+              (r: { cueId?: string; grade?: number; status?: string; note?: string; hitPoints?: number[]; missedPoints?: number[] }) =>
+                r && typeof r.cueId === 'string' && r.cueId.trim() && (r.grade === 1 || r.grade === 2 || r.grade === 3 || r.grade === 4),
+            );
+            if (validRatings.length > 0) {
+              const ratingMap = new Map<string, { grade: FsrsGrade; hitPoints?: number[]; missedPoints?: number[] }>();
+              for (const r of validRatings) {
+                const g = r.grade as FsrsGrade;
+                const st: LearningStatus = g === 1 ? 'unclear' : g === 2 ? 'partial' : 'stable';
+                latest.rateCueById(r.cueId, st, g);
+                ratingMap.set(r.cueId, {
+                  grade: g,
+                  ...(Array.isArray(r.hitPoints) ? { hitPoints: r.hitPoints } : {}),
+                  ...(Array.isArray(r.missedPoints) ? { missedPoints: r.missedPoints } : {}),
+                });
+                syncedRateCount += 1;
+                // Persist ChatGPT-diagnosed mistake reason AND any missed marking points directly onto cue.weakPoints!
+                const weakToRecord: string[] = [];
+                const cleanNote = typeof r.note === 'string' ? r.note.trim().slice(0, 140) : '';
+                if (cleanNote && (g === 1 || g === 2)) weakToRecord.push(cleanNote);
+                if (Array.isArray(r.missedPoints) && r.missedPoints.length > 0) {
+                  const targetCueObj = latest.sourceCues.find((c) => c.id === r.cueId);
+                  if (targetCueObj?.markingPoints?.length) {
+                    for (const idx of r.missedPoints) {
+                      const pt = targetCueObj.markingPoints[idx - 1];
+                      if (pt && pt.trim()) weakToRecord.push(`漏采分点：${pt.trim().slice(0, 100)}`);
+                    }
+                  }
+                }
+                if (weakToRecord.length > 0 && onRecordWeakPoints) {
+                  onRecordWeakPoints(r.cueId, weakToRecord, 'chatgpt');
+                }
+              }
+              setAiBatchItems((prev) =>
+                prev.map((item) => {
+                  const matched = ratingMap.get(item.cueId);
+                  if (!matched) return item;
+                  return {
+                    ...item,
+                    ratedGrade: matched.grade,
+                    ...(matched.hitPoints ? { hitPoints: matched.hitPoints } : {}),
+                    ...(matched.missedPoints ? { missedPoints: matched.missedPoints } : {}),
+                  };
+                }),
+              );
+            }
+          } else if (cmd.type === 'finish-session') {
+            setAiBatchActive(false);
+            setChatGptLinked(false);
+            if (Object.keys(latest.activeAssessments).length > 0) {
+              void latest.submit(latest.activeAssessments);
+              showChatGptNotice('✓ 已收到 ChatGPT 结案指令，正在保存本轮打卡记录…', 4000);
+            } else {
+              showChatGptNotice('已结束本轮 AI 主导会话');
+            }
+          } else if (cmd.type === 'request-next-batch') {
+            const nextStyle = cmd.aiStyle === 'scenario' || cmd.aiStyle === 'feynman' || cmd.aiStyle === 'batch-qa'
+              ? (cmd.aiStyle as AiBatchStudyStyle)
+              : undefined;
+            void latest.launchAiBatchSession(nextStyle, true);
+          } else if (cmd.type === 'upgrade-points' && Array.isArray(cmd.markingPoints) && cmd.markingPoints.length > 0) {
+            const targetCueId = String(cmd.cueId || latest.current?.id || '');
+            const cleanPts = cmd.markingPoints
+              .filter((p: unknown): p is string => typeof p === 'string' && p.trim().length >= 2)
+              .map((p: string) => p.trim())
+              .slice(0, 8);
+            if (targetCueId && cleanPts.length > 0 && onUpdateCuePatch) {
+              onUpdateCuePatch(targetCueId, { markingPoints: cleanPts });
+              showChatGptNotice(`✓ 已用 ChatGPT 精炼采分点升级本卡（${cleanPts.length} 条）`);
+            }
+          } else if (cmd.type === 'close') {
+            pendingAutoSendChatGptRef.current = null;
+            setChatGptLinked(false);
+            setAiBatchActive(false);
+            showChatGptNotice('已暂停 ChatGPT 联动');
+          }
+        }
+        if (syncedRateCount > 0) {
+          showChatGptNotice(`✓ 已同步来自 ChatGPT 悬浮窗的 ${syncedRateCount} 条评分记录`);
+        }
+      } catch {
+        /* ignore when not running in desktop bridge */
+      }
+    };
+    void pollStatus();
+    const pollMs = chatGptLinked || companionOnline ? 1000 : 4000;
+    const timer = window.setInterval(() => { void pollStatus(); }, pollMs);
+    const onWake = () => { if (!stopped && !document.hidden) void pollStatus(); };
+    window.addEventListener('focus', onWake);
+    document.addEventListener('visibilitychange', onWake);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onWake);
+      document.removeEventListener('visibilitychange', onWake);
+    };
+  }, [chatGptLinked, companionOnline, pushCueToChatGpt, showChatGptNotice]);
+  useEffect(() => {
+    return () => {
+      if (chatGptNoticeTimerRef.current) window.clearTimeout(chatGptNoticeTimerRef.current);
+      if (chatGptFirstSentRef.current) {
+        fetch('/__desktop/v1/companion/cue-quiz/session-end', { method: 'POST', keepalive: true }).catch(() => {});
+      }
+    };
+  }, []);
   useEffect(() => {
     const onKeyDown = async (event: KeyboardEvent) => {
       if (isSiteDialogOpen()) return;
@@ -552,6 +1619,7 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
         if (event.key === 'Escape' && memoOpen) { event.preventDefault(); setMemoOpen(false); queueMicrotask(() => studyRef.current?.focus()); }
         return;
       }
+      if (event.key.toLowerCase() === 'g' && current) { event.preventDefault(); void pushCueToChatGpt(current, currentIndex, cues.length); return; }
       if (event.key.toLowerCase() === 'k') { event.preventDefault(); skipForToday(); return; }
       if (event.key.toLowerCase() === 'i' && !memoOpen && !practice.active && !practice.mode) { event.preventDefault(); skipCurrentCue(); return; }
       if (isCueAnswerShortcut(event.key)) { event.preventDefault(); if (!event.repeat) { setMemoOpen((open) => !open); if (memoOpen) queueMicrotask(() => studyRef.current?.focus()); } return; }
@@ -560,45 +1628,89 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
       if (event.key === 'Escape') { event.preventDefault(); onClose(); }
       else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') { event.preventDefault(); move(-1); }
       else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') { event.preventDefault(); move(1); }
+      else if (ratedInCurrentRound && !isReRatingCurrent && !memoOpen && ['1', '2', '3', '4', 'c', 'p', 'x', 'e'].includes(event.key.toLowerCase())) {
+        event.preventDefault();
+        const savedStatus = current ? assessments[current.id] : undefined;
+        const nextInGroup = savedStatus ? cueRatingDestination(groupCues.map((cue) => cue.id), currentIndex - groupStart, assessments, savedStatus) : null;
+        if (nextInGroup !== null && nextInGroup + groupStart !== currentIndex) {
+          advance(nextInGroup + groupStart);
+        } else {
+          move(1);
+        }
+      }
       else if (event.key === 'Enter') { event.preventDefault(); if ((await siteConfirm('确定退出这次 Cue 学习吗？当前进度已经自动保存。'))) onClose(); }
       else if (event.key === ' ' && current?.type !== 'multiple-choice' && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); setRevealed((value) => !value); }
-      else if ((event.key === '1' || event.key.toLowerCase() === 'c')) { event.preventDefault(); rate('stable', !revealed); if (!revealed) setRevealed(true); }
-      else if ((event.key === '2' || event.key.toLowerCase() === 'p')) { event.preventDefault(); rate('partial', !revealed); if (!revealed) setRevealed(true); }
-      else if ((event.key === '3' || event.key.toLowerCase() === 'x')) { event.preventDefault(); rate('unclear', !revealed); if (!revealed) setRevealed(true); }
+      else if ((event.key === '1' || event.key.toLowerCase() === 'c')) { event.preventDefault(); rate('stable', !revealed, 3); if (!revealed) setRevealed(true); }
+      else if ((event.key === '2' || event.key.toLowerCase() === 'p')) { event.preventDefault(); rate('partial', !revealed, 2); if (!revealed) setRevealed(true); }
+      else if ((event.key === '3' || event.key.toLowerCase() === 'x')) { event.preventDefault(); rate('unclear', !revealed, 1); if (!revealed) setRevealed(true); }
+      else if ((event.key === '4' || event.key.toLowerCase() === 'e')) { event.preventDefault(); rate('stable', !revealed, 4); if (!revealed) setRevealed(true); }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [current, memoOpen, move, onClose, rate, revealed, skipForToday, practice.active, practice.mode, skipCurrentCue]);
+  }, [advance, assessments, current, currentIndex, cues.length, groupCues, groupStart, isReRatingCurrent, memoOpen, move, onClose, pushCueToChatGpt, rate, ratedInCurrentRound, revealed, skipForToday, practice.active, practice.mode, skipCurrentCue]);
+  const answerPanelLatestRef = useRef({ current, currentAnswer, rate, onAnswerCompare, onAnswerCheck });
+  answerPanelLatestRef.current = { current, currentAnswer, rate, onAnswerCompare, onAnswerCheck };
+  const handleAnswerCardCompare = useCallback((text: string) => {
+    const latest = answerPanelLatestRef.current;
+    if (latest.current) latest.onAnswerCompare(latest.current, text);
+    setRevealed(true);
+  }, []);
+  const handleAnswerCardCheck = useCallback((index: number, checked: boolean) => {
+    const latest = answerPanelLatestRef.current;
+    if (latest.currentAnswer) latest.onAnswerCheck(latest.currentAnswer.id, index, checked);
+  }, []);
+  const handleAnswerCardQuickRate = useCallback((status: LearningStatus, grade: FsrsGrade) => {
+    setRevealed(true);
+    answerPanelLatestRef.current.rate(status, false, grade);
+  }, []);
+  const handleAnswerCardClose = useCallback(() => {
+    setMemoOpen(false);
+    queueMicrotask(() => studyRef.current?.focus());
+  }, []);
+
   return createPortal(
-    <div ref={studyRef} tabIndex={-1} data-responsive-study data-animations={animations} data-cue-universe={cueGameEnabled} className={`${styles.studyOverlay} ${universeStyles.session} ${studyLayout.session} fixed inset-0 z-[150] overflow-x-hidden overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] bg-[var(--background)] outline-none`} role="dialog" aria-modal="true" aria-labelledby="cue-study-title">
+    <div ref={studyRef} tabIndex={-1} data-responsive-study data-animations={animations} data-cue-universe={cueGameEnabled && !isCueNightActive} data-cue-night={isCueNightActive ? 'true' : 'false'} style={cueNightStyle} className={`${isCueNightActive ? 'dark ' : ''}${styles.studyOverlay} ${universeStyles.session} ${studyLayout.session} fixed inset-0 z-[150] overflow-x-hidden overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] bg-[var(--background)] text-[var(--foreground)] outline-none`} role="dialog" aria-modal="true" aria-labelledby="cue-study-title">
       {skipNotices.length > 0 && <div className={styles.skipNotices} aria-label="跳过提示">
         {skipNotices.map(notice => <div key={notice.id} className="flex items-center gap-3 rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-1 text-sm shadow-sm">
           <span role="status">今天已跳过</span>
           <button type="button" onClick={() => undoSkipToday(notice)} className="min-h-10 px-2 font-semibold text-[var(--brand)]">撤销</button>
         </div>)}
       </div>}
+      {chatGptNotice && <div role="status" className="fixed bottom-5 right-5 z-[200] max-w-sm rounded-2xl border border-emerald-500/40 bg-[var(--card)] px-4 py-2.5 text-xs font-medium text-[var(--foreground)] shadow-lg">
+        {chatGptNotice}
+      </div>}
       <div className={`${styles.studyWorkspace} ${studyLayout.workspace}`}>
-      <header className={`${styles.studyHeader} sticky top-0 z-10 border-b border-[var(--card-border)] bg-[color-mix(in_srgb,var(--background)_92%,transparent)] px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-xl sm:px-8 sm:py-4`}>
-        <div className="mx-auto flex max-w-[1440px] items-center gap-2 sm:gap-3">
-          <button type="button" onClick={onClose} aria-label="退出 Cue 学习并保存进度" title="退出并保存" className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10"><span aria-hidden="true" className="material-icons-round">arrow_back</span></button>
-          <div className="min-w-0 flex-1"><p className="text-[10px] font-semibold uppercase tracking-[.12em] text-[var(--brand)] sm:text-xs">Cue Study · 自动保存</p><h1 id="cue-study-title" className="truncate text-sm font-semibold sm:text-base">{task.title}</h1></div>
-          <button type="button" onClick={toggleShuffle} aria-label={shuffled ? '关闭乱序' : '开启乱序'} title={shuffled ? '关闭乱序' : '开启乱序'} aria-pressed={shuffled} className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border ${shuffled ? 'border-[var(--brand)] bg-blue-50 text-[var(--brand)] dark:bg-blue-950/40' : 'border-[var(--card-border)]'}`}><span aria-hidden="true" className="material-icons-round">shuffle</span></button>
+      <header className={`${styles.studyHeader} sticky top-0 z-10 border-b border-[var(--card-border)] ${isCueNightActive ? 'bg-black/95' : 'bg-[color-mix(in_srgb,var(--background)_92%,transparent)]'} px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-xl sm:px-5 lg:px-8 lg:py-3`}>
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-1.5 sm:gap-2">
+          <button type="button" onClick={onClose} aria-label="退出 Cue 学习并保存进度" title="退出并保存" className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10"><span aria-hidden="true" className="material-icons-round">arrow_back</span></button>
+          <div className="min-w-[120px] flex-1 overflow-hidden"><p className="truncate whitespace-nowrap text-[10px] font-semibold uppercase tracking-[.1em] text-[var(--brand)] sm:text-xs">Cue Study · 自动保存</p><h1 id="cue-study-title" className="truncate text-sm font-semibold sm:text-base">{task.title}</h1></div>
+          {/* 常用高频操作：窄屏/分屏自动收拢为图标胶囊，绝不挤爆标题 */}
+          {/* JACKYUN_DESKTOP_CUE_INLINE_AI */}{process.env.NEXT_PUBLIC_JACKYUN_DESKTOP === '1' && current && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('jackyun-desktop-ai-ask', { detail: { scopeKey: 'cue:' + current.id, kind: 'cue', context: [current.subjectName, current.unit, current.prompt, current.subtitle, current.answer ? '参考答案：' + current.answer : '', current.markingPoints?.length ? '得分点：' + current.markingPoints.join('；') : ''].filter(Boolean).join('\n'), contextLabel: '当前 CUE · ' + (current.subjectName || '复习'), subject: current.subjectName, unit: current.unit } }))} aria-label="用悬浮 AI 讲解当前 CUE" title="原地呼出 AI 悬浮窗（不离开当前复习）" className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-[var(--brand)]/50 bg-[var(--brand)]/12 px-2.5 text-xs font-semibold text-[var(--brand)] hover:bg-[var(--brand)]/20"><span aria-hidden="true" className="material-icons-round text-[16px]">auto_awesome</span><span className="hidden xl:inline">问 AI</span></button>}
+          <button type="button" onClick={() => setAiBatchModalOpen((open) => !open)} title="切换为 AI 主导对话学习模式：由 ChatGPT 按组批量提问、自由追问并自动同步 FSRS 评分" className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition ${aiBatchActive ? 'border-emerald-500 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700' : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'}`}><span aria-hidden="true" className="material-icons-round text-[16px]">forum</span><span className="hidden sm:inline whitespace-nowrap">{aiBatchActive ? `AI (${aiBatchItems.filter((i) => i.ratedGrade).length}/${aiBatchItems.length})` : 'AI 主导'}</span></button>
+          {process.env.NEXT_PUBLIC_JACKYUN_DESKTOP === '1' && <button type="button" onClick={() => void fetch('/__desktop/v1/windows', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'open', preset: 'feynman-study' }) }).catch(() => {})} title="弹出极简窄屏伴读窗（专供与左侧 ChatGPT 并排分屏）" className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-indigo-400/40 bg-indigo-500/15 px-2.5 text-xs font-semibold text-indigo-300 hover:bg-indigo-500/25"><span aria-hidden="true" className="material-icons-round text-[16px]">splitscreen</span><span className="hidden lg:inline whitespace-nowrap">分屏窗</span></button>}
+          <button type="button" aria-label={memoOpen ? '关闭 CUE 答题卡' : '打开 CUE 答题卡'} title="CUE 答题卡（~ / ·）" disabled={!current} onClick={() => setMemoOpen((open) => !open)} aria-expanded={memoOpen} className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition disabled:opacity-40 ${memoOpen ? 'border-[var(--brand)] bg-[var(--brand)]/15 text-[var(--brand)]' : 'border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-black/5 dark:hover:bg-white/10'}`}><span aria-hidden="true" className="material-icons-round text-[16px]">edit_note</span><span className="hidden xl:inline">答题卡</span></button>
+          {current && <button type="button" onClick={skipForToday} aria-label="今天跳过这条 CUE" title="今天跳过 · K" className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-[var(--card-border)] bg-[var(--card)] px-2.5 text-xs font-medium text-[var(--foreground)] hover:bg-black/5 dark:hover:bg-white/10"><span aria-hidden="true" className="material-icons-round text-[16px]">skip_next</span><span className="hidden xl:inline">今日跳过</span></button>}
+          {current && <button type="button" aria-label="标记为已熟练掌握" title="标记为已熟练掌握" onClick={() => void markMastered()} className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"><span aria-hidden="true" className="material-icons-round text-[16px]">verified</span><span className="hidden xl:inline">已掌握</span></button>}
+          <button type="button" aria-label="结束本轮学习并保存" title="结束本轮并保存记录" disabled={!assessedCount || saving} aria-busy={saving} onClick={() => submit(activeAssessments)} className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-[var(--brand)]/50 bg-[var(--brand)]/10 px-2.5 text-xs font-semibold text-[var(--brand)] hover:bg-[var(--brand)]/20 disabled:cursor-not-allowed disabled:opacity-35"><span aria-hidden="true" className="material-icons-round text-[16px]">save</span><span className="hidden xl:inline">保存</span></button>
+          <CuePracticeControls compact automatic={automaticPractice} policy={practicePolicy} practice={practice} practiceNow={practiceNow} roundComplete={roundComplete} currentCueId={current?.id} onAutomatic={value => { setAutomaticPractice(value); if (!value && practice.active && !practice.mode) returnToRound(); }} onPolicy={value => { setPracticePolicy(value); saveCuePracticePolicy(value); setPractice(state => rescheduleCuePractice(state, Date.now(), value)); }} onAskAiPlan={reason => { void requestAiPracticePlan(reason); }} aiPlanning={aiPlanning} aiError={aiError} />
+          <button type="button" onClick={cycleCueNightMode} aria-label="切换 CUE 纯黑夜间模式" title={cueNightMode === 'auto' ? '当前：自动纯黑夜间（20:00–06:30 自动切纯黑背景，点击切为常驻纯黑）' : cueNightMode === 'dark' ? '当前：纯黑夜间背景（点击切回星空/日间背景）' : '当前：星空/日间背景（点击切回自动夜间）'} className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition ${isCueNightActive ? 'border-zinc-700 bg-zinc-900 text-zinc-100 hover:bg-zinc-800' : 'border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-black/5 dark:hover:bg-white/10'}`}><span aria-hidden="true" className="material-icons-round text-[16px]">{cueNightMode === 'auto' ? (isCueNightActive ? 'nights_stay' : 'brightness_auto') : cueNightMode === 'dark' ? 'dark_mode' : 'light_mode'}</span><span className="hidden xl:inline">{cueNightMode === 'auto' ? (isCueNightActive ? '自动纯黑' : '自动护眼') : cueNightMode === 'dark' ? '纯黑夜间' : '星空背景'}</span></button>
+          {current && <CueFocusTimerBadge cueId={current.id} active={timerActive} focusRef={focusSecondsByCueRef as { current: Record<string, number> }} resetTick={timerResetTick} />}
+          <span aria-live="polite" className="shrink-0 text-xs font-semibold tabular-nums sm:text-sm">{practice.mode ? `${passedPracticeCount}/${practiceIds.length}` : `${Math.min(index + 1, cues.length)}/${cues.length}`}</span>
+          <button type="button" aria-label="打开题目目录与帮助" title="题目目录与快捷键" aria-expanded={studyToolsOpen} aria-controls="schedule-mobile-tools" onClick={() => setStudyToolsOpen((open) => !open)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[var(--card-border)] hover:bg-black/5 dark:hover:bg-white/10"><span aria-hidden="true" className="material-icons-round text-[18px]">toc</span></button>
+          {/* 低频偏好设置：统一收纳到带文字标签的下拉菜单 */}
           <details data-cue-actions className="relative shrink-0">
-            <summary aria-label="更多学习操作" title="更多学习操作" className="grid h-10 w-10 cursor-pointer list-none place-items-center rounded-full border border-[var(--card-border)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand)]"><span aria-hidden="true" className="material-icons-round text-lg">more_horiz</span></summary>
-            <div data-feature="study-actions" className="absolute right-0 top-full z-40 mt-1 flex flex-wrap justify-end gap-2 rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-2 text-[var(--foreground)] shadow-xl">
-              <button type="button" aria-label={animations ? '关闭学习动效' : '开启学习动效'} title={reducedMotion ? '系统减少动态效果已开启' : animations ? '关闭学习动效' : '开启学习动效'} className="grid h-10 w-10 place-items-center rounded-full border border-[var(--card-border)] bg-[var(--background)] hover:bg-[var(--card)] disabled:opacity-40" aria-pressed={animations} disabled={reducedMotion} onClick={() => setAnimations(!animations)}><span aria-hidden="true" className="material-icons-round">{animations ? 'auto_awesome' : 'motion_photos_off'}</span></button>
-              {shuffled && <button type="button" aria-label="重新打散" title="重新打散" className="grid h-10 w-10 place-items-center rounded-full border border-[var(--card-border)] bg-[var(--background)] hover:bg-[var(--card)]" onClick={() => reorderStudy(true)}><span aria-hidden="true" className="material-icons-round">shuffle</span></button>}
-              {current && <button type="button" onClick={skipForToday} aria-label="今天跳过这条 CUE" title="今天跳过 · K" className="grid h-10 w-10 place-items-center rounded-full border border-[var(--card-border)]"><span aria-hidden="true" className="material-icons-round">skip_next</span></button>}
-              {current && <button type="button" aria-label="标记为已熟练掌握" title="已熟练掌握" onClick={() => void markMastered()} className="grid h-10 w-10 place-items-center rounded-full border border-emerald-300 bg-[var(--background)] text-emerald-700 hover:bg-[var(--card)] dark:text-emerald-200"><span aria-hidden="true" className="material-icons-round">verified</span></button>}
-              <FullscreenButton />
-              <button type="button" aria-label={memoOpen ? '关闭 CUE 答题卡' : '打开 CUE 答题卡'} title="CUE 答题卡" disabled={!current} onClick={() => setMemoOpen((open) => !open)} aria-expanded={memoOpen} className="grid h-10 w-10 place-items-center rounded-full border border-[var(--card-border)] bg-[var(--background)] hover:bg-[var(--card)] disabled:opacity-40"><span aria-hidden="true" className="material-icons-round">edit_note</span></button>
-              <button type="button" aria-label="结束本轮学习并保存" title="结束并保存" disabled={!assessedCount || saving} aria-busy={saving} onClick={() => submit(activeAssessments)} className="grid h-10 w-10 place-items-center rounded-full border border-[var(--brand)] bg-[var(--background)] text-[var(--brand)] hover:bg-[var(--card)] disabled:cursor-not-allowed disabled:opacity-40"><span aria-hidden="true" className="material-icons-round">save</span></button>
+            <summary aria-label="更多设置" title="更多设置（乱序 / 重练策略 / 特效 / 全屏）" className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-full border border-[var(--card-border)] hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand)] dark:hover:bg-white/10"><span aria-hidden="true" className="material-icons-round text-lg">more_horiz</span></summary>
+            <div data-feature="study-actions" className="absolute right-0 top-full z-40 mt-1.5 flex w-60 flex-col gap-1.5 rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-2.5 text-xs text-[var(--foreground)] shadow-2xl">
+              <button type="button" onClick={toggleShuffle} aria-pressed={shuffled} className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left font-medium transition hover:bg-black/5 dark:hover:bg-white/10 ${shuffled ? 'text-[var(--brand)]' : ''}`}><span className="inline-flex items-center gap-2"><span aria-hidden="true" className="material-icons-round text-base">shuffle</span>乱序出题</span><span className="text-[11px] opacity-75">{shuffled ? '已开启' : '关闭'}</span></button>
+              {shuffled && <button type="button" onClick={() => reorderStudy(true)} className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left font-medium hover:bg-black/5 dark:hover:bg-white/10"><span aria-hidden="true" className="material-icons-round text-base">refresh</span>重新打散顺序</button>}
+              <button type="button" disabled={reducedMotion} aria-pressed={animations} onClick={() => setAnimations(!animations)} className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left font-medium hover:bg-black/5 disabled:opacity-40 dark:hover:bg-white/10"><span className="inline-flex items-center gap-2"><span aria-hidden="true" className="material-icons-round text-base">{animations ? 'auto_awesome' : 'motion_photos_off'}</span>学习动效</span><span className="text-[11px] opacity-75">{animations ? '开启' : '关闭'}</span></button>
+              {gameAccount && onShopAction && <button type="button" onClick={() => setSessionShopOpen(true)} className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left font-medium hover:bg-black/5 dark:hover:bg-white/10"><span aria-hidden="true" className="material-icons-round text-base">stars</span>CUE 宇宙特效与装配</button>}
+              <div className="flex items-center justify-between border-t border-[var(--card-border)] px-2 pt-1.5">
+                <span className="text-[11px] font-medium text-[var(--muted-foreground)]">全屏显示</span>
+                <FullscreenButton />
+              </div>
             </div>
           </details>
-          {gameAccount && onShopAction && <button type="button" onClick={() => setSessionShopOpen(true)} aria-label="CUE 特效与装配" title="CUE 特效与装配" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--card-border)]"><span aria-hidden="true" className="material-icons-round">auto_awesome</span></button>}
-          <CuePracticeControls compact automatic={automaticPractice} policy={practicePolicy} onAutomatic={value => { setAutomaticPractice(value); if (!value && practice.active && !practice.mode) returnToRound(); }} onPolicy={value => { setPracticePolicy(value); setPractice(state => rescheduleCuePractice(state, Date.now(), value)); }} />
-          <span aria-live="polite" className="shrink-0 text-xs font-semibold tabular-nums sm:text-sm">{practice.mode ? `${passedPracticeCount}/${practiceIds.length}` : `${Math.min(index + 1, cues.length)}/${cues.length}`}</span>
-          <button type="button" aria-label="打开题目目录与帮助" title="目录与帮助" aria-expanded={studyToolsOpen} aria-controls="schedule-mobile-tools" onClick={() => setStudyToolsOpen((open) => !open)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--card-border)]"><span aria-hidden="true" className="material-icons-round">toc</span></button>
         </div>
         <div className="mx-auto mt-2 h-1 max-w-[1440px] overflow-hidden rounded-full bg-black/10 dark:bg-white/10" role="progressbar" aria-label="本轮总体学习进度" aria-valuemin={0} aria-valuemax={Math.max(1, cues.length)} aria-valuenow={visibleAssessedCount}><div className="h-full rounded-full bg-[var(--brand)] transition-[width]" style={{ width: `${cues.length ? (visibleAssessedCount / cues.length) * 100 : 0}%` }} /></div>
         {cues.length > 1 && !practice.active && !practice.mode && (groupCount > 1 || studyToolsOpen) && <nav aria-label="CUE 学习分组" className="mx-auto mt-1 flex max-w-[1440px] items-center gap-2 text-xs text-[var(--muted-foreground)]">
@@ -620,7 +1732,7 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
       {saving && <p role="status" className="px-4 py-2 text-center text-sm">正在保存学习记录，请稍候…</p>}
       {saveError && <p role="alert" className="px-4 py-2 text-center text-sm text-red-500">{saveError}</p>}
       {sessionShopOpen && gameAccount && onShopAction && <StandaloneCueShop account={gameAccount} onAction={onShopAction} animations={motionEnabled !== false && !reducedMotion} onClose={() => setSessionShopOpen(false)} />}
-      {cueGameEnabled && <CueGamePanel compact account={gameAccount} onShopAction={onShopAction} sessionKey={draft.id} sessionStartedAt={draft.startedAt} sessionCount={Math.max(practice.completed, assessedCount)} reviews={reviews} cues={starCues} records={starRecords} feedback={starFeedback} animations={motionEnabled !== false && !reducedMotion} motionOverride={motionEnabled ?? undefined} />}
+      {cueGameEnabled && !isCueNightActive && <CueGamePanel compact hideDock account={gameAccount} onShopAction={onShopAction} sessionKey={draft.id} sessionStartedAt={draft.startedAt} sessionCount={Math.max(practice.completed, assessedCount)} reviews={reviews} cues={starCues} records={starRecords} feedback={starFeedback} animations={!memoOpen && motionEnabled !== false && !reducedMotion} motionOverride={memoOpen ? false : (motionEnabled ?? undefined)} />}
       {ratingFeedback && <div key={`${current?.id}:${ratingFeedback}`} data-cue-rating-feedback role="status" className={styles.ratingFeedback} data-rating={ratingFeedback}>{statusMark(ratingFeedback)} {practice.active && ratingFeedback === 'stable' ? '重练已通过，原评价保留' : ratingFeedback === 'stable' ? '这条已掌握' : ratingFeedback === 'partial' ? '找到需要巩固的部分了' : '记下了，继续修复这条'} · 已保存</div>}
       {roundComplete && <div data-cue-round-complete className={styles.roundComplete} role="status"><span aria-hidden="true">✦</span> 本轮全部评价完成，记得保存学习记录 <span aria-hidden="true">✦</span></div>}
       {(practiceIds.length > 0 || practice.mode || practice.active) && <section data-cue-practice-directory className="relative z-10 mx-auto max-w-5xl px-3 py-2 text-xs text-[var(--muted-foreground)]" aria-label="本轮重练目录">
@@ -643,11 +1755,85 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
 
       <main data-cue-study-page data-cue-study-content key={`${current?.id}:${practice.active ?? "initial"}`} data-revealed={revealed} className={`${styles.studyMain} ${styles.studyTransition} mx-auto flex min-h-[calc(100dvh-110px)] min-w-0 max-w-[1440px] flex-col px-3 py-3 sm:px-8 sm:py-4`}>
 
+        {aiBatchModalOpen && (
+          <section className="mb-4 rounded-2xl border border-emerald-500/35 bg-[var(--card)]/95 p-4 shadow-xl backdrop-blur-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--foreground)]">AI 对话主导学习（ChatGPT 批量复习）</h2>
+                <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">按同单元聚类一次性推送多道 CUE 给 ChatGPT，由它串联提问、自由答疑，Companion 自动识别评分并 3 秒同步回 JackYun。</p>
+              </div>
+              <button type="button" onClick={() => setAiBatchModalOpen(false)} className="rounded-lg px-2 py-1 text-xs text-[var(--muted-foreground)] hover:bg-black/5 dark:hover:bg-white/10">收起</button>
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+              {([
+                { id: 'feynman', title: '费曼讲课（推荐）', desc: 'AI 直接围绕考点发问，你用自己的话讲清楚，讲对自动勾掉、漏步再追问' },
+                { id: 'batch-qa', title: '极速批量快问', desc: '一次抛 3–4 题简问，一条语音/文字全答完，效率最高' },
+                { id: 'scenario', title: '场景串联', desc: '把同单元多卡编成连贯情景题，边聊边覆盖多个考点' },
+              ] as const).map((opt) => (
+                <button key={opt.id} type="button" onClick={() => setAiBatchStyle(opt.id)} className={`rounded-xl border p-3 text-left transition ${aiBatchStyle === opt.id ? 'border-emerald-500 bg-emerald-500/12 text-[var(--foreground)]' : 'border-[var(--card-border)] bg-black/[0.02] text-[var(--muted-foreground)] hover:border-emerald-500/40 dark:bg-white/[0.03]'}`}>
+                  <div className="text-xs font-semibold text-[var(--foreground)]">{opt.title}</div>
+                  <div className="mt-1 text-[11px] leading-relaxed">{opt.desc}</div>
+                </button>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--muted-foreground)]">
+                <div className="flex items-center gap-1.5">
+                  <span>每批题量：</span>
+                  {[6, 8, 10, 12].map((n) => (
+                    <button key={n} type="button" onClick={() => setAiBatchSize(n)} className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${aiBatchSize === n ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'border-[var(--card-border)] hover:bg-black/5 dark:hover:bg-white/10'}`}>{n} 题</button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span>场景：</span>
+                  <button type="button" onClick={() => setAiBatchInputMode('voice')} className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${aiBatchInputMode === 'voice' ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'border-[var(--card-border)] hover:bg-black/5 dark:hover:bg-white/10'}`}>语音口述</button>
+                  <button type="button" onClick={() => setAiBatchInputMode('silent')} className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${aiBatchInputMode === 'silent' ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'border-[var(--card-border)] hover:bg-black/5 dark:hover:bg-white/10'}`}>静音短答</button>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {aiBatchActive && <button type="button" onClick={switchToClassicMode} className="rounded-full border border-[var(--card-border)] px-3.5 py-1.5 text-xs font-semibold text-[var(--muted-foreground)] hover:bg-black/5 dark:hover:bg-white/10">切回经典翻卡</button>}
+                <button type="button" disabled={chatGptSending} onClick={() => void launchAiBatchSession(aiBatchStyle, false)} className="rounded-full bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50">{chatGptSending ? '推送中…' : aiBatchActive ? `重新推送本批 (${aiBatchSize} 题)` : `开始 AI 主导学习 (${aiBatchSize} 题)`}</button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {aiBatchActive && aiBatchItems.length > 0 && (
+          <section className="mb-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.06] px-4 py-3 text-xs backdrop-blur-md">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  AI 主导第 {aiBatchNumber} 批 · {aiBatchStyle === 'scenario' ? '场景串联' : aiBatchStyle === 'feynman' ? '费曼讲课' : '极速快问'} · {aiBatchInputMode === 'silent' ? '静音短答' : '语音口述'}
+                </span>
+                <span className="text-[var(--muted-foreground)]">已同步 {aiBatchItems.filter((i) => i.ratedGrade).length}/{aiBatchItems.length}</span>
+                {practice.pending.length > 0 && <span className="rounded-full border border-amber-500/35 bg-amber-500/12 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">间隔待回炉 {practice.pending.length} 题</span>}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button type="button" disabled={chatGptSending} onClick={() => void launchAiBatchSession(aiBatchStyle, true)} className="rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">推送下一批</button>
+                <button type="button" onClick={switchToClassicMode} className="rounded-full border border-[var(--card-border)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted-foreground)] hover:bg-black/5 dark:hover:bg-white/10">切回经典翻卡</button>
+              </div>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {aiBatchItems.map((item) => {
+                const g = item.ratedGrade;
+                const badge = g === 4 ? '秒过' : g === 3 ? '想起' : g === 2 ? '模糊' : g === 1 ? '忘了' : '待评';
+                const cls = g === 4 ? 'border-sky-500/40 bg-sky-500/12 text-sky-700 dark:text-sky-300'
+                  : g === 3 ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                  : g === 2 ? 'border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                  : g === 1 ? 'border-rose-500/40 bg-rose-500/12 text-rose-700 dark:text-rose-300'
+                  : 'border-[var(--card-border)] bg-[var(--card)]/70 text-[var(--muted-foreground)]';
+                return <span key={item.cueId} title={item.prompt} className={`inline-flex max-w-[230px] items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-medium ${cls}`}><strong className="shrink-0">{item.code || `#${item.slot}`}</strong>{item.isRetry && <span className="shrink-0 rounded bg-amber-500/20 px-1 text-[10px] font-bold text-amber-700 dark:text-amber-300">回炉</span>}<span className="truncate">{item.prompt}</span><span className="shrink-0 opacity-80">· {badge}</span></span>;
+              })}
+            </div>
+          </section>
+        )}
+
         {practiceMode && <div data-cue-practice-mode={practiceMode} role="status" aria-live="polite" className={`mb-4 flex items-start gap-3 rounded-2xl border-l-4 p-4 shadow-sm ${practiceMode === 'automatic' ? 'border-amber-500 bg-amber-50 text-amber-950 dark:bg-amber-950/50 dark:text-amber-100' : 'border-violet-500 bg-violet-50 text-violet-950 dark:bg-violet-950/50 dark:text-violet-100'}`}>
           <span aria-hidden="true" className="material-icons-round mt-0.5 text-xl">{practiceMode === 'automatic' ? 'schedule' : 'playlist_play'}</span>
           <div className="min-w-0">
-            <p className="font-bold">{practiceMode === 'automatic' ? `自动到期重练${practice.automaticBatch ? ` · 第 ${(practice.automaticBatchIndex ?? 0) + 1} / ${practice.automaticBatch.length} 题` : ''}` : '手动重练'}</p>
-            <p className="mt-1 text-sm leading-5">{practiceMode === 'automatic' ? '逐题评价后返回刚才正在学习的题；也可随时返回本轮。' : '你主动进入了重练队列，不受间隔限制；完成后可随时点“返回本轮”。'}</p>
+            <p className="font-bold">{practiceMode === 'automatic' ? `自动到期重练${practice.automaticBatch ? ` · 第 ${(practice.automaticBatchIndex ?? 0) + 1} / ${practice.automaticBatch.length} 题` : ''}${activePracticeStrategy ? ` · ${activePracticeStrategy.title}` : ''}` : '手动重练'}</p>
+            <p className="mt-1 text-sm leading-5">{practiceMode === 'automatic' ? (activePracticeStrategy?.reasoning || '逐题评价后返回刚才正在学习的题；也可随时返回本轮。') : '你主动进入了重练队列，不受间隔限制；完成后可随时点“返回本轮”。'}</p>
           </div>
         </div>}
         {groupSummaryIndex === groupIndex && !practice.active && !practice.mode ? <section data-cue-group-summary role="status" aria-labelledby="cue-group-summary-title" className="m-auto flex min-h-[58dvh] w-full max-w-6xl flex-col justify-center rounded-[28px] border border-[var(--card-border)] bg-[var(--card)] p-6 shadow-xl sm:p-10">
@@ -664,38 +1850,123 @@ function CueStudyPage({ transferLabels, task, cues: sourceCues, draft, memos, an
             </ul>
           </details>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
+            {roundComplete && automaticPractice && practice.pending.length > 0 && <button type="button" onClick={() => { setGroupSummaryIndex(null); setPractice(state => enterCuePractice(state, Date.now(), undefined, cues[currentIndex]?.id, true, true, practicePolicy)); }} className="min-h-11 rounded-full border border-[var(--card-border)] px-5 text-sm font-semibold">进入待重练 · {practice.pending.length} 条</button>}
             {firstWeakCueIndex >= 0 && <button type="button" onClick={() => { setGroupSummaryIndex(null); setIndex(groupStart + firstWeakCueIndex); setRevealed(false); setSelectedChoice(undefined); }} className="min-h-11 rounded-full border border-[var(--card-border)] px-5 text-sm font-semibold">回看首条薄弱项 · {groupResults.partial + groupResults.unclear} 条</button>}
-            {groupIndex < groupCount - 1 ? <button type="button" onClick={() => { setGroupSummaryIndex(null); setIndex(groupEnd); setRevealed(false); setSelectedChoice(undefined); queueMicrotask(() => studyRef.current?.focus()); }} className="min-h-11 rounded-full bg-[var(--brand)] px-6 text-sm font-semibold text-white dark:text-[#202124]">进入第 {groupIndex + 2} 组 <span aria-hidden="true">→</span></button> : <button type="button" onClick={() => submit(activeAssessments)} className="min-h-11 rounded-full bg-[var(--brand)] px-6 text-sm font-semibold text-white dark:text-[#202124]">完成学习并保存总结</button>}
+            {groupIndex < groupCount - 1 ? <button type="button" onClick={() => { setGroupSummaryIndex(null); advance(groupEnd); }} className="min-h-11 rounded-full bg-[var(--brand)] px-6 text-sm font-semibold text-white dark:text-[#202124]">进入第 {groupIndex + 2} 组 <span aria-hidden="true">→</span></button> : <button type="button" onClick={() => submit(activeAssessments)} className="min-h-11 rounded-full bg-[var(--brand)] px-6 text-sm font-semibold text-white dark:text-[#202124]">完成学习并保存总结</button>}
           </div>
         </section> : !current ? <div className="m-auto max-w-lg rounded-3xl border border-dashed border-[var(--card-border)] p-10 text-center"><span aria-hidden="true" className="material-icons-round text-4xl text-[var(--brand)]">quiz</span><h2 className="mt-3 text-xl font-semibold">{practice.mode ? practice.pending.length ? '等待其他 CUE 到期' : '本轮重练全部通过' : allCues.length ? '本轮已完成' : '这个任务暂时没有 Cue'}</h2><p className="mt-2 text-sm leading-6 text-[var(--muted-foreground)]">{practice.mode ? practice.pending.length ? '本轮学习中按间隔开放重练；全部 CUE 评价完成后，可直接重练未掌握项。原评价和重练结果均已保存。' : '重练通过已单独标记，原来的黄色 / 红色继续保留。' : allCues.length ? '已完成的内容已隐藏，评价和进度仍然保留。' : '请先在 CUE 工作台添加内容，再回来学习。'}</p><button type="button" onClick={() => practice.mode ? returnToRound() : allCues.length ? submit(activeAssessments) : onClose()} className="mt-5 rounded-full bg-[var(--brand)] px-5 py-2.5 text-sm font-semibold text-white dark:text-[#202124]">{practice.mode ? '返回本轮' : allCues.length ? '完成学习' : '返回 Schedule'}</button></div> : <>
-          {studyToolsOpen && <div className={`${practice.mode ? 'hidden' : 'hidden md:flex'} mb-4 gap-2 overflow-x-auto py-1 sm:flex-wrap`} aria-label="Cue 学习进度">{cues.map((cue, cueIndex) => { const saved = assessments[cue.id]; return <button key={cue.id} type="button" disabled={!canEnterGroup(Math.floor(cueIndex / batchSize))} onClick={() => { setPractice((state) => ({ ...state, mode: false, active: undefined, rating: undefined, returnCueId: undefined, automaticReturnCueId: undefined })); setRatingFeedback(null); setIndex(cueIndex); setRevealed(false); setSelectedChoice(undefined); queueMicrotask(() => studyRef.current?.focus()); }} aria-label={`第 ${cueIndex + 1} 条${saved ? `，已标记 ${statusMark(saved)}` : '，未标记'}`} className={`grid h-11 min-w-11 shrink-0 place-items-center rounded-full border px-2 text-xs font-bold ${cue.id === current.id ? 'border-[var(--brand)] ring-2 ring-[var(--brand)]/20' : 'border-[var(--card-border)]'} ${saved === 'stable' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200' : saved === 'partial' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200' : saved === 'unclear' ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-200' : 'bg-[var(--card)] text-[var(--muted-foreground)]'}`}>{saved ? statusMark(saved) : cueIndex + 1}</button>; })}</div>}
+          {studyToolsOpen && <div className={`${practice.mode ? 'hidden' : 'hidden md:flex'} mb-3 min-h-[44px] shrink-0 flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden py-1`} aria-label="Cue 学习进度">{cues.map((cue, cueIndex) => { const saved = assessments[cue.id]; return <button key={cue.id} type="button" disabled={!canEnterGroup(Math.floor(cueIndex / batchSize))} onClick={() => { setPractice((state) => ({ ...state, mode: false, active: undefined, rating: undefined, returnCueId: undefined, automaticReturnCueId: undefined })); setRatingFeedback(null); setIndex(cueIndex); setRevealed(false); setSelectedChoice(undefined); queueMicrotask(() => studyRef.current?.focus()); }} aria-label={`第 ${cueIndex + 1} 条${saved ? `，已标记 ${statusMark(saved)}` : '，未标记'}`} className={`grid h-11 min-w-11 shrink-0 place-items-center rounded-full border px-2 text-xs font-bold ${cue.id === current.id ? 'border-[var(--brand)] ring-2 ring-[var(--brand)]/20' : 'border-[var(--card-border)]'} ${saved === 'stable' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200' : saved === 'partial' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200' : saved === 'unclear' ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-200' : 'bg-[var(--card)] text-[var(--muted-foreground)]'}`}>{saved ? statusMark(saved) : cueIndex + 1}</button>; })}</div>}
           {priority && <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]" data-cue-priority={priority.priority}>
             <span>{current.subjectName}{current.unit ? ` · ${current.unit}` : ''}</span>
             <strong className={priority.priority === 0 ? 'text-amber-600 dark:text-amber-300' : 'text-[var(--foreground)]'}>{CUE_REVIEW_PRIORITY_LABELS[priority.priority]}</strong><span>{priority.reason}</span>
-            <CueReviewSchedule cue={current} />
+            <CueReviewSchedule cue={current} reviews={reviews} fsrsConfig={fsrsConfig} />
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
+              <button type="button" disabled={chatGptSending} onClick={() => { if (current) void pushCueToChatGpt(current, currentIndex, cues.length); }} title="将当前 CUE 推送到 ChatGPT 考官模式（快捷键 G），并在 ChatGPT 页面显示联动悬浮条；未开插件时自动复制到剪贴板" className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-[11px] font-semibold transition disabled:opacity-60 ${chatGptLinked ? 'border-emerald-500 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700' : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'}`}>{companionOnline && <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />}{chatGptSending ? '发送中…' : chatGptLinked ? '发下一题给 ChatGPT (G)' : '发给 ChatGPT (G)'}</button>
+              <button type="button" onClick={() => setSidePanel(p => p === 'examples' ? 'none' : 'examples')} className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-0.5 text-[11px] font-semibold transition ${sidePanel === 'examples' ? 'border-[var(--brand)] bg-[var(--brand)] text-white dark:text-[#202124]' : current?.examples?.length ? 'border-[var(--brand)]/40 bg-[var(--brand)]/10 text-[var(--brand)] hover:bg-[var(--brand)]/20' : 'border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-black/5 dark:hover:bg-white/10'}`}>实例与附图{current?.examples?.length ? ` (${current.examples.length})` : ''}</button>
+              <button type="button" onClick={() => setSidePanel(p => p === 'coach' ? 'none' : 'coach')} className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-0.5 text-[11px] font-semibold transition ${sidePanel === 'coach' ? 'border-[var(--foreground)] bg-[var(--foreground)] text-[var(--background)]' : 'border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-black/5 dark:hover:bg-white/10'}`}>AI 语音/费曼陪练</button>
+              <button type="button" onClick={() => setSidePanel(p => p === 'toolkit' ? 'none' : 'toolkit')} className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-0.5 text-[11px] font-bold ${sidePanel === 'toolkit' ? 'border-emerald-500 bg-emerald-600 text-white' : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'}`}>学习工具箱</button>
+              <button type="button" onClick={() => setFeynmanMode(v => !v)} className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold ${feynmanMode ? 'border-[var(--brand)] bg-[var(--brand)]/10 text-[var(--brand)]' : 'border-[var(--card-border)] hover:bg-black/5 dark:hover:bg-white/10'}`}>{feynmanMode ? '✓ 信心校准' : '信心校准'}</button>
+              {onSnooze && <button type="button" onClick={() => snoozeCurrent(7)} title="这条近期不需要复习，延后 7 天" className="rounded-lg border border-[var(--card-border)] px-2 py-0.5 text-[11px] font-medium hover:bg-black/5 dark:hover:bg-white/10">延后 7天</button>}
+              {onSuspend && <button type="button" onClick={suspendCurrent} title="这条已经完全掌握，永久归档免复习（可在复习中心恢复）" className="rounded-lg border border-rose-500/30 bg-rose-500/5 px-2 py-0.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-500/15 dark:text-rose-300">太简单·免复习</button>}
+            </div>
           </div>}
+          {current && onClearWeakPoint && onRecordWeakPoints && (
+            <CueWeakPointsBanner
+              cue={current}
+              onClearWeakPoint={onClearWeakPoint}
+              onAddWeakPoint={(cueId, text) => onRecordWeakPoints(cueId, [text], 'manual')}
+            />
+          )}
+          {current && currentCueMetrics?.isLeech && onCreateSplitCues && onUpdateCuePatch && (
+            <CueLeechInterventionPanel
+              cue={current}
+              lapses={currentCueMetrics.lapses}
+              onCreateSplitCues={(sourceCue, cards, suspendOriginal) => {
+                onCreateSplitCues(sourceCue, cards, suspendOriginal);
+                if (suspendOriginal) {
+                  const id = sourceCue.id;
+                  setPractice((prev) => ({
+                    ...prev,
+                    pending: prev.pending.filter((item) => item.cueId !== id),
+                    excludedCueIds: [...new Set([...(prev.excludedCueIds ?? []), id])],
+                    active: prev.active === id ? undefined : prev.active,
+                    mode: prev.active === id ? false : prev.mode,
+                    rating: prev.active === id ? undefined : prev.rating,
+                    returnCueId: prev.active === id ? undefined : prev.returnCueId,
+                    automaticBatch: prev.active === id ? undefined : prev.automaticBatch,
+                    automaticBatchIndex: prev.active === id ? undefined : prev.automaticBatchIndex,
+                    automaticReturnCueId: prev.active === id ? undefined : prev.automaticReturnCueId,
+                  }));
+                  setHiddenCueIds((prev) => [...new Set([...prev, id])]);
+                }
+              }}
+              onUpdateCueContent={onUpdateCuePatch}
+            />
+          )}
+          {feynmanMode && current && (
+            <div className="mb-3 rounded-2xl border border-[var(--brand)]/30 bg-[var(--brand)]/5 p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-[var(--brand)]">费曼自测 & 信心校准</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[var(--muted-foreground)]">翻面前自评：</span>
+                  {([['high', '很有把握'], ['mid', '有点模糊'], ['low', '完全忘了']] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setConfidenceByCue(prev => ({ ...prev, [current.id]: key }))}
+                      className={`rounded-lg border px-2 py-0.5 font-semibold ${confidenceByCue[current.id] === key ? 'border-[var(--brand)] bg-[var(--brand)] text-white dark:text-[#202124]' : 'border-[var(--card-border)] bg-[var(--card)]'}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {!revealed && (
+                <input
+                  type="text"
+                  value={feynmanDraftByCue[current.id] ?? ''}
+                  onChange={(e) => setFeynmanDraftByCue(prev => ({ ...prev, [current.id]: e.target.value }))}
+                  placeholder="试着用一句话讲给初学者听（核心原理 / 因果逻辑 / 易错边界），再按空格核对…"
+                  className="mt-2 w-full rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--foreground)] outline-none focus:border-[var(--brand)]"
+                />
+              )}
+              {revealed && confidenceByCue[current.id] === 'high' && (assessments[current.id] === 'partial' || assessments[current.id] === 'unclear') && (
+                <p className="mt-2 rounded-lg bg-amber-500/15 px-2.5 py-1.5 font-semibold text-amber-800 dark:text-amber-200">
+                  错觉掌握提醒（Illusion of Competence）：翻面前你预测「很有把握」，但实际存在盲区——这类知识点最容易在考场失分。
+                </p>
+              )}
+            </div>
+          )}
           <details data-cue-extra-info><summary className="cursor-pointer text-xs font-semibold">卡片详情与训练</summary><div className="mt-2"><CueSource cue={current} />
             <button type="button" aria-pressed={current.reviewImportant === true} className="my-2 min-h-9 rounded-lg border border-[var(--card-border)] px-3 text-xs font-semibold" onClick={() => onImportance(current.id, !current.reviewImportant)}>{current.reviewImportant ? '取消重点' : '标为重点'}</button><p className="text-xs text-[var(--muted-foreground)]">{current.type} · {CUE_DISPLAY_OPTIONS.find(item => item.value === (current.display ?? 'standard'))?.label}</p><details data-feature="study-history" className="my-3 rounded-xl border border-[var(--card-border)] p-3 text-xs">
             <summary className="cursor-pointer font-semibold">测试历史与学习明细</summary>
             <div className="mt-2 max-h-64 overflow-y-auto">{reviews.filter(review => review.cueId === current.id).toSorted((a, b) => b.reviewedAt.localeCompare(a.reviewedAt)).map(review => <p key={review.id} className="py-2">{formatReviewTimestamp(review.reviewedAt)} · {statusMark(review.status)} · 间隔 {review.intervalDays} 天{review.training ? ` · ${cueTrainingSummary(review.training)}` : ''}</p>)}{!reviews.some(review => review.cueId === current.id) && <p>尚无历史评价，本轮评价会自动保存。</p>}</div>
           </details>
           <CueDifficultyPicker cue={current} reviews={reviews} onChange={(difficulty) => onDifficulty(current.id, difficulty)} /><CueUnderstandingStudy transferLabel={transferLabels?.[current.id]} key={current.id} cue={current} value={trainingEvidence[current.id]} onChange={evidence=>setTrainingEvidence(values=>({...values,[current.id]:{...evidence,sessionId:draft.id}}))} /></div></details>
+          {process.env.NEXT_PUBLIC_JACKYUN_DESKTOP === '1' && <DesktopCueImages key={`prompt-img-${current.id}`} cueId={current.id} variant="inline" roleFilter="prompt" />}
+          <div className={sidePanel !== 'none' ? 'flex-1 min-h-0 grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px] items-stretch' : 'flex-1 min-h-0 flex flex-col'}>
+          <div className="min-w-0 flex-1 min-h-0 flex flex-col">
           <div className={`${styles.touchStudyOnly} md:hidden`}><MobileCueCard cue={current} revealed={revealed} revealedStepCount={revealedStepCount} onRevealStep={() => setRevealedStepCount((count) => Math.min(count + 1, current.markingPoints.length))} onRevealPreviousStep={() => { setRevealedStepCount((count) => Math.max(0, count - 1)); setRevealed(false); }} selectedChoice={selectedChoice} onReveal={() => setRevealed((value) => !value)} onChoice={(choiceIndex) => { setSelectedChoice(choiceIndex); setRevealed(true); }} evidence={<CueEvidence cue={current} />} /></div>
-          <div data-cue-study-stage className="hidden md:flex md:flex-col">
+          <div data-cue-study-stage className="hidden md:flex md:flex-1 md:min-h-0 md:flex-col">
           <CuePromptContent cue={current} revealed={revealed} revealedStepCount={revealedStepCount} selectedChoice={selectedChoice} onRevealStep={() => setRevealedStepCount((count) => Math.min(count + 1, current.markingPoints.length))} onRevealPreviousStep={() => { setRevealedStepCount((count) => Math.max(0, count - 1)); setRevealed(false); }} onReveal={() => setRevealed((value) => !value)} onChoice={(choiceIndex) => { setSelectedChoice(choiceIndex); setRevealed(true); }} />
-          <div data-cue-study-ratings className={`${styles.pointerStudyOnly} hidden md:block border-t border-[var(--card-border)] pt-5`}><p className="mb-3 text-center text-sm font-semibold">{practice.active ? `本次重练：${practice.rating ? statusMark(practice.rating) : '尚未判定'} · 原评价 ${statusMark(assessments[current.id] ?? 'unclear')} 保留` : '本次掌握程度'}{!practice.active && assessments[current.id] ? ` · 已保存 ${statusMark(assessments[current.id])}，再次点击相同状态进入下一条` : ''}</p>{revealed ? <div className="grid gap-3 sm:grid-cols-3"><button type="button" onClick={() => rate('stable')} className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-left text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"><strong className="text-xl">C / 1 · √ 通过</strong><small className="mt-0.5 block text-xs">按记忆表现延长</small></button><button type="button" onClick={() => rate('partial')} className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-left text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"><strong className="text-xl">P / 2 · △ 部分通过</strong><small className="mt-0.5 block text-xs">2–{CUE_WEAK_REVIEW_INTERVALS.partial} 天后巩固</small></button><button type="button" onClick={() => rate('unclear')} className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-left text-rose-800 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"><strong className="text-xl">X / 3 · ○ 未通过</strong><small className="mt-0.5 block text-xs">明天重学</small></button></div> : <p className="rounded-2xl border border-dashed border-[var(--card-border)] px-4 py-4 text-center text-sm text-[var(--muted-foreground)]">{current.type === 'multiple-choice' ? `先选择 1–${current.choices?.length ?? 0}，系统核对后再判定状态。` : '空格 / Enter 可反复显示、隐藏答案。'}</p>}{roundComplete && cues.length > 0 && <button type="button" onClick={() => submit(assessments)} className="mt-4 w-full rounded-full bg-[var(--brand)] px-5 py-3 text-sm font-semibold text-white dark:text-[#202124]">完成本次 Cue 学习并保存记录</button>}<div className="mt-4 flex items-center justify-between gap-3"><button type="button" disabled={!practice.active && index === 0} onClick={() => move(-1)} className="rounded-full px-4 py-2 text-sm font-medium disabled:opacity-30">{practice.active ? "← 下一条错题" : "← 上一条"}</button><span className="text-center text-xs leading-5 text-[var(--muted-foreground)]">{current.type === 'multiple-choice' && !revealed ? `1–${current.choices?.length ?? 0} 选择答案` : '空格 / Enter 显示或隐藏答案'} · <kbd className="rounded bg-black/5 px-1.5 py-0.5 dark:bg-white/10">~ / ·</kbd> 答题卡 · ←/→/↑/↓ 切换 · {revealed ? 'C/P/X 或 1/2/3 首次保存、同状态再按切换 · ' : ''}Esc 退出</span><div className="flex items-center gap-2"><button type="button" disabled={Boolean(practice.active) || Boolean(practice.mode) || currentIndex >= cues.length - 1} onClick={skipCurrentCue} className="rounded-full border border-[var(--card-border)] px-3 py-2 text-sm font-medium disabled:opacity-30">稍后学习 · I</button><button type="button" disabled={!practice.active && index >= cues.length - 1} onClick={() => move(1)} className="rounded-full px-4 py-2 text-sm font-medium disabled:opacity-30">下一条 →</button></div></div></div>
+          <div data-cue-study-ratings className={`${styles.pointerStudyOnly} hidden md:block mt-auto shrink-0 border-t border-[var(--card-border)] pt-3`}>{!isLockedReviewedToday && <p className="mb-2.5 text-center text-sm font-semibold">{practice.active ? `本次重练：${practice.rating ? statusMark(practice.rating) : '尚未判定'} · 原评价 ${statusMark(assessments[current.id] ?? 'unclear')} 保留` : isReRatingCurrent ? `重新选择本轮判定（当前：${statusMark(assessments[current.id])} · 完成后本轮不可再改）` : 'FSRS 遗忘曲线自评（按记忆提取费力程度选择）'}</p>}{isLockedReviewedToday ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-200"><span>{ratedInCurrentRound ? `本轮已判定（已记录 ${statusMark(assessments[current.id])}）· 再按 1–4 继续下一条（空格仍可翻卡），误点可重新选择` : '今日已完成本轮复习 · 可自由查看题目与答案，本轮结束后不可修改'}</span><div className="flex items-center gap-2">{ratedInCurrentRound && <button type="button" onClick={() => { setRevealed(true); setReRatingCueId(current.id); }} className="rounded-full border border-emerald-600/40 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-white dark:bg-emerald-950/60 dark:text-emerald-100 dark:hover:bg-emerald-900/70">重新选择</button>}{(!practice.active && index < cues.length - 1) && <button type="button" onClick={() => move(1)} className="rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">下一条 →</button>}</div></div> : revealed ? <div className="grid gap-3 sm:grid-cols-4"><button type="button" onClick={() => rate('unclear', false, 1)} className="rounded-2xl border border-rose-300 bg-rose-50 p-3.5 text-left text-rose-800 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"><strong className="text-lg">X / 3 · ○ 忘了</strong><small className="mt-0.5 block text-xs">下次 {gradePreviews?.[1].label ?? '1 天'} · 本轮重练</small></button><button type="button" onClick={() => rate('partial', false, 2)} className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-left text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"><strong className="text-lg">P / 2 · △ 模糊</strong><small className="mt-0.5 block text-xs">下次 {gradePreviews?.[2].label ?? '2 天'} · 巩固</small></button><button type="button" onClick={() => rate('stable', false, 3)} className="rounded-2xl border border-emerald-300 bg-emerald-50 p-3.5 text-left text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"><strong className="text-lg">C / 1 · √ 想起</strong><small className="mt-0.5 block text-xs">下次 {gradePreviews?.[3].label ?? '6 天'} · 稳步延长</small></button><button type="button" onClick={() => rate('stable', false, 4)} className="rounded-2xl border border-sky-300 bg-sky-50 p-3.5 text-left text-sky-800 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200"><strong className="text-lg">E / 4 · 秒过</strong><small className="mt-0.5 block text-xs">下次 {gradePreviews?.[4].label ?? '14 天'} · 快速减负</small></button></div> : <p className="rounded-2xl border border-dashed border-[var(--card-border)] px-4 py-3 text-center text-sm text-[var(--muted-foreground)]">{current.type === 'multiple-choice' ? `先选择 1–${current.choices?.length ?? 0}，系统核对后再判定状态。` : '空格 / Enter 显示答案；E / 4 可秒过延长间隔。'}</p>}{revealed && <details open={Boolean(current.stuckStep || current.nextVerifyPrompt)} className="mt-2.5 rounded-2xl border border-[var(--card-border)] bg-[var(--background)] px-3.5 py-2 text-xs"><summary className="cursor-pointer font-semibold text-[var(--muted-foreground)]">卡点记录与下次验证题{current.stuckStep || current.nextVerifyPrompt ? '（已填写）' : '（可选）'}</summary><div className="mt-2 grid gap-2 pb-1 sm:grid-cols-2"><label className="block"><span className="text-[var(--muted-foreground)]">哪一步还卡</span><input value={stuckStepDraft} onChange={(e) => setStuckStepDraft(e.target.value)} maxLength={400} placeholder="例如：同行两位翻转时漏判奇偶校验失效" className="mt-1 w-full rounded-lg border border-[var(--card-border)] bg-[var(--card)] px-2.5 py-1.5 text-xs" /></label><label className="block"><span className="text-[var(--muted-foreground)]">下次用什么题验证</span><input value={nextVerifyDraft} onChange={(e) => setNextVerifyDraft(e.target.value)} maxLength={400} placeholder="例如：给出 4x4 矩阵同行两位翻转，判断哪些校验会失败" className="mt-1 w-full rounded-lg border border-[var(--card-border)] bg-[var(--card)] px-2.5 py-1.5 text-xs" /></label></div></details>}{roundComplete && cues.length > 0 && <button type="button" onClick={() => submit(assessments)} className="mt-3 w-full rounded-full bg-[var(--brand)] px-5 py-3 text-sm font-semibold text-white dark:text-[#202124]">完成本次 Cue 学习并保存记录</button>}<div className="mt-3 flex items-center justify-between gap-3"><button type="button" disabled={!practice.active && index === 0} onClick={() => move(-1)} className="rounded-full px-4 py-2 text-sm font-medium disabled:opacity-30">{practice.active ? "← 下一条错题" : "← 上一条"}</button><span className="text-center text-xs leading-5 text-[var(--muted-foreground)]">{current.type === 'multiple-choice' && !revealed ? `1–${current.choices?.length ?? 0} 选择答案` : '空格 / Enter 翻面'} · <kbd className="rounded bg-black/5 px-1.5 py-0.5 dark:bg-white/10">~ / ·</kbd> 答题卡 · ←/→ 切换 · {revealed && !isLockedReviewedToday ? '1/C 想起 · 2/P 模糊 · 3/X 忘了 · 4/E 秒过 · ' : ''}Esc 退出</span><div className="flex items-center gap-2"><button type="button" disabled={Boolean(practice.active) || Boolean(practice.mode) || currentIndex >= cues.length - 1} onClick={skipCurrentCue} className="rounded-full border border-[var(--card-border)] px-3 py-2 text-sm font-medium disabled:opacity-30">稍后学习 · I</button><button type="button" disabled={!practice.active && index >= cues.length - 1 && !(automaticPractice && roundComplete && practice.pending.length)} onClick={() => move(1)} className="rounded-full px-4 py-2 text-sm font-medium disabled:opacity-30">下一条 →</button></div></div></div>
+          </div>
+          </div>
+          {sidePanel === 'examples' && current && <CueExamplesPanel key={current.id} cue={current} onUpdateExamples={onUpdateExamples} onClose={() => setSidePanel('none')} />}
+          {sidePanel === 'coach' && current && <CueAiCoach cue={current} onClose={() => setSidePanel('none')} onQuickRate={(status, grade) => { setRevealed(true); rate(status, false, grade); }} />}
+          {sidePanel === 'toolkit' && current && <CueStudyToolkit cue={current} allCues={starCues} onClose={() => setSidePanel('none')} onQuickRate={(status, grade) => { setRevealed(true); rate(status, false, grade); }} />}
           </div>
         </>}
       </main>
       </div>
       {current && (groupSummaryIndex !== groupIndex || practice.active || practice.mode) && <footer className={styles.touchControls}>
         <button type="button" className={styles.touchAnswerButton} aria-expanded={memoOpen} onClick={() => setMemoOpen(true)}>{currentAnswer?.text.trim() ? "查看我的作答" : "填写答题卡（可选）"}</button>
-        {revealed && <div className={styles.touchRatings} aria-label="判定本次学习状态">{(['stable', 'partial', 'unclear'] as const).map((status) => <button key={status} type="button" data-rating={status} aria-pressed={(practice.active ? practice.rating : assessments[current.id]) === status} onClick={() => rate(status)}>{status === 'stable' ? '√ 通过' : status === 'partial' ? '△ 部分' : '○ 未通过'}<small aria-hidden="true" className="block text-[10px] opacity-90">{status === 'stable' ? '按表现排期' : status === 'partial' ? `$2–{CUE_WEAK_REVIEW_INTERVALS.partial} 天后巩固` : '明天重学'}</small></button>)}</div>}
-        <div className={styles.touchNavigation}><button type="button" disabled={currentIndex === 0} onClick={() => move(-1)} aria-label="上一题">←</button><button type="button" disabled={!revealed && (current.type === 'multiple-choice' || current.display === 'multiple-choice')} onClick={() => setRevealed((value) => !value)}>{revealed ? '翻回题目' : current.type === 'multiple-choice' || current.display === 'multiple-choice' ? '请先选择选项' : '翻到答案'}</button><button type="button" disabled={!practice.active && currentIndex >= cues.length - 1} onClick={() => move(1)} aria-label="下一题">→</button></div>
+        {isLockedReviewedToday ? <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-center text-xs font-medium text-emerald-700 dark:text-emerald-200"><span>{ratedInCurrentRound ? `本轮已判定（${statusMark(assessments[current.id])}）· 结束本轮前可改` : '今日已完成本轮复习 · 本轮结束后不可修改'}</span>{ratedInCurrentRound && <button type="button" onClick={() => { setRevealed(true); setReRatingCueId(current.id); }} className="rounded-full border border-emerald-600/40 bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-100">重新选择</button>}</div> : revealed && <div className={styles.touchRatings} aria-label="判定本次学习状态">{(['stable', 'partial', 'unclear'] as const).map((status) => <button key={status} type="button" data-rating={status} aria-pressed={(practice.active ? practice.rating : assessments[current.id]) === status} onClick={() => rate(status)}>{status === 'stable' ? '√ 通过' : status === 'partial' ? '△ 部分' : '○ 未通过'}<small aria-hidden="true" className="block text-[10px] opacity-90">{status === 'stable' ? '按表现排期' : status === 'partial' ? `2–${CUE_WEAK_REVIEW_INTERVALS.partial} 天后巩固` : '明天重学'}</small></button>)}</div>}
+        <div className={styles.touchNavigation}><button type="button" disabled={currentIndex === 0} onClick={() => move(-1)} aria-label="上一题">←</button><button type="button" disabled={!revealed && (current.type === 'multiple-choice' || current.display === 'multiple-choice')} onClick={() => setRevealed((value) => !value)}>{revealed ? '翻回题目' : current.type === 'multiple-choice' || current.display === 'multiple-choice' ? '请先选择选项' : '翻到答案'}</button><button type="button" disabled={!practice.active && currentIndex >= cues.length - 1 && !(automaticPractice && roundComplete && practice.pending.length)} onClick={() => move(1)} aria-label="下一题">→</button></div>
         <button type="button" disabled={Boolean(practice.active) || Boolean(practice.mode) || currentIndex >= cues.length - 1} onClick={skipCurrentCue} className="mx-auto mt-2 min-h-10 rounded-full border border-[var(--card-border)] px-4 text-sm font-medium disabled:opacity-30">稍后学习 · 按 I 移到本轮末尾</button>
         {roundComplete && <button type="button" className={styles.touchComplete} onClick={() => submit(activeAssessments)}>完成学习并保存记录</button>}
       </footer>}
-      {memoOpen && current && <CueAnswerCardPanel key={`${draft.id}:${current.id}`} sessionId={draft.id} cue={current} card={currentAnswer} previousCards={answerCards.filter((card) => card.cueId === current.id && card.sessionId !== draft.id && card.text.trim()).slice(-5).reverse()} legacyMemo={currentMemo?.content} inputRef={memoRef} onCompare={(text) => { onAnswerCompare(current, text); setRevealed(true); }} onCheck={(index, checked) => currentAnswer && onAnswerCheck(currentAnswer.id, index, checked)} onClose={() => { setMemoOpen(false); queueMicrotask(() => studyRef.current?.focus()); }} />}
+      {memoOpen && current && <CueAnswerCardPanel key={`${draft.id}:${current.id}`} sessionId={draft.id} cue={current} card={currentAnswer} previousCards={currentPreviousAnswerCards} legacyMemo={currentMemo?.content} inputRef={memoRef} onCompare={handleAnswerCardCompare} onCheck={handleAnswerCardCheck} onQuickRate={handleAnswerCardQuickRate} onRecordWeakPoints={onRecordWeakPoints} onClose={handleAnswerCardClose} />}
     </div>, document.body
   );
 }
@@ -710,12 +1981,13 @@ function CueStudyDashboard({ cues, reviews, onStart }: { cues: StudyCue[]; revie
   const shuffled = shuffleOverride ?? (statusFilter !== 'due' && cueShuffle);
   const [roundLimit, setRoundLimit] = useState(7);
   const [selection, setSelection] = useState<Record<string, boolean>>({});
-  const resetSelection = () => setSelection({});
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewLimit, setPreviewLimit] = useState(40);
+  const resetSelection = () => { setSelection({}); setPreviewLimit(40); };
   const today = dateKey(new Date());
-  const reviewsByCue = new Map<string, CueReview[]>();
-  for (const review of reviews) reviewsByCue.set(review.cueId, [...(reviewsByCue.get(review.cueId) ?? []), review]);
-  const reviewedToday = (cue: StudyCue) => Boolean(cue.lastReviewedAt && dateKey(new Date(cue.lastReviewedAt)) === today && cueActivityTag(cue, today) !== 'updated');
-  const subjectSummaries = subjects.map((name) => {
+  const reviewsByCue = useMemo(() => indexReviewsByCue(reviews, true), [reviews]);
+  const reviewedToday = useCallback((cue: StudyCue) => Boolean(cue.lastReviewedAt && dateKey(new Date(cue.lastReviewedAt)) === today && cueActivityTag(cue, today) !== 'updated'), [today]);
+  const subjectSummaries = useMemo(() => subjects.map((name) => {
     const items = cues.filter((cue) => cue.subjectName === name);
     return {
       name,
@@ -727,17 +1999,25 @@ function CueStudyDashboard({ cues, reviews, onStart }: { cues: StudyCue[]; revie
       completedToday: items.filter(reviewedToday).length,
       units: [...new Set(items.map((cue) => cue.unit || '未分单元'))],
     };
-  });
+  }), [subjects, cues, today, reviewsByCue, reviewedToday]);
   const selectedSubject = subjectSummaries.find((subject) => subject.name === subjectName);
-  const scopedCues = cues.filter((cue) => cue.subjectName === subjectName && (!unit || (cue.unit || '未分单元') === unit));
-  const selectedCues = scopedCues.filter((cue) => !isCueSkippedToday(cue, today) && !isCueMasteryPaused(cue, today) && cueMatchesStatusFilter(cue, statusFilter, today, reviewsByCue.get(cue.id)));
-  const eligible = selectedCues.filter((cue) => !reviewedToday(cue));
-  const ordered = statusFilter === 'due' ? prioritizeCueReviews(eligible, reviews).map(({ cue }) => cue) : eligible;
-  const recommended = new Set((statusFilter === 'due' && roundLimit > 0 ? ordered.slice(0, roundLimit) : ordered).map(cue => cue.id));
-  const studyCues = ordered.filter(cue => selection[cue.id] ?? recommended.has(cue.id));
-  const selectedIds = new Set(studyCues.map(cue => cue.id));
-  const cueGroups = new Map<string, StudyCue[]>();
-  for (const cue of selectedCues) cueGroups.set(cue.unit || '未分单元', [...(cueGroups.get(cue.unit || '未分单元') ?? []), cue]);
+  const scopedCues = useMemo(() => cues.filter((cue) => cue.subjectName === subjectName && (!unit || (cue.unit || '未分单元') === unit)), [cues, subjectName, unit]);
+  const selectedCues = useMemo(() => scopedCues.filter((cue) => !isCueSkippedToday(cue, today) && !isCueMasteryPaused(cue, today) && cueMatchesStatusFilter(cue, statusFilter, today, reviewsByCue.get(cue.id))), [scopedCues, today, statusFilter, reviewsByCue]);
+  const eligible = useMemo(() => selectedCues.filter((cue) => !reviewedToday(cue)), [selectedCues, reviewedToday]);
+  const ordered = useMemo(() => statusFilter === 'due' ? prioritizeCueReviews(eligible, reviews).map(({ cue }) => cue) : eligible, [statusFilter, eligible, reviews]);
+  const recommended = useMemo(() => new Set((statusFilter === 'due' && roundLimit > 0 ? ordered.slice(0, roundLimit) : ordered).map(cue => cue.id)), [statusFilter, roundLimit, ordered]);
+  const studyCues = useMemo(() => ordered.filter(cue => selection[cue.id] ?? recommended.has(cue.id)), [ordered, selection, recommended]);
+  const selectedIds = useMemo(() => new Set(studyCues.map(cue => cue.id)), [studyCues]);
+  const visibleSelectedCues = useMemo(() => previewOpen ? selectedCues.slice(0, previewLimit) : [], [previewOpen, selectedCues, previewLimit]);
+  const cueGroups = useMemo(() => {
+    const map = new Map<string, StudyCue[]>();
+    for (const cue of visibleSelectedCues) {
+      const key = cue.unit || '未分单元';
+      const arr = map.get(key);
+      if (arr) arr.push(cue); else map.set(key, [cue]);
+    }
+    return map;
+  }, [visibleSelectedCues]);
   const filterOptions: Array<{ value: CueStatusFilter; label: string }> = [
     { value: 'all', label: '全部' },
     { value: 'due', label: '今天到期' },
@@ -762,11 +2042,13 @@ function CueStudyDashboard({ cues, reviews, onStart }: { cues: StudyCue[]; revie
       <p className="text-sm">本轮 {studyCues.length} 条{eligible.length > studyCues.length ? ` · 剩余 ${eligible.length - studyCues.length} 条` : ''}</p>
       <button type="button" disabled={!studyCues.length} onClick={() => onStart(subjectName, unit, studyCues.map(cue => cue.id), shuffled)} className="min-h-11 rounded-xl bg-[var(--brand)] px-4 text-sm font-semibold text-white disabled:opacity-40 dark:text-[#202124]">开始自选学习</button>
     </div>
-    <details className="text-sm"><summary className="cursor-pointer py-2 font-medium">查看题目与调整顺序</summary>
+    <details className="text-sm" open={previewOpen} onToggle={(event) => setPreviewOpen(event.currentTarget.open)}><summary className="cursor-pointer py-2 font-medium">查看题目与调整顺序</summary>
+      {previewOpen && <>
       <p className="my-2 text-xs text-[var(--muted-foreground)]">{selectedSubject.total} 条 CUE · 到期 {selectedSubject.due} · 不稳定 {selectedSubject.unstable}（黄／红 {selectedSubject.weak}）· 未学过 {selectedSubject.unreviewed} · 今天已完成 {selectedSubject.completedToday}</p>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm"><p>当前显示 <strong>{selectedCues.length}</strong> 条 · 可学习 <strong>{eligible.length}</strong> 条{eligible.length > studyCues.length ? ` · 剩余待学 ${eligible.length - studyCues.length} 条` : ''}</p>
           {statusFilter === 'due' && <label className="flex items-center gap-2 text-xs">每轮题量<select value={roundLimit} onChange={(event) => { setRoundLimit(Number(event.target.value)); resetSelection(); }} className="min-h-9 rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-2"><option value={3}>3 条</option><option value={7}>7 条</option><option value={15}>15 条</option><option value={0}>全部</option></select></label>}<label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={shuffled} onChange={(event) => setShuffleOverride(event.target.checked)} className="h-4 w-4 accent-[var(--brand)]" />乱序学习</label></div>
-          <div className="mt-3 max-h-[42rem] space-y-5 overflow-y-auto pr-1">{[...cueGroups].map(([groupUnit, items]) => <section key={groupUnit} className="rounded-2xl border border-[var(--card-border)] p-4"><h4 className="font-semibold">{groupUnit} <span className="ml-1 text-xs font-normal text-[var(--muted-foreground)]">{items.length} 条</span></h4><div className="mt-3 space-y-2">{items.map((cue) => { const history = (reviewsByCue.get(cue.id) ?? []).toSorted((left, right) => right.reviewedAt.localeCompare(left.reviewedAt)); const doneToday = reviewedToday(cue); return <article key={cue.id} className="rounded-xl bg-black/[.035] p-3 dark:bg-white/[.05]"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2 text-xs"><input type="checkbox" aria-label={`选择 ${cue.prompt}`} disabled={doneToday} checked={selectedIds.has(cue.id)} onChange={(event) => setSelection((previous) => ({ ...previous, [cue.id]: event.target.checked }))} /><span className="rounded-full bg-[var(--card)] px-2 py-0.5 font-semibold">{cue.status ? statusMark(cue.status) : '未验证'}</span><span className="text-[var(--muted-foreground)]">{cue.subsection || groupUnit} · {cue.type.toUpperCase()}</span>{doneToday && <span className="font-medium text-emerald-700 dark:text-emerald-300">今日已完成</span>}</div><div className="mt-2 font-medium"><LatexRenderer content={cue.prompt} /></div><p className="mt-2 text-xs text-[var(--muted-foreground)]">难度 {difficultyLabels[effectiveCueDifficulty(cue, history)]} · 检索 {history.length} 次 · 连续 √ {cue.streak} · 当前间隔 {cue.intervalDays} 天 · 下次 {cue.nextReviewDate ?? '未排期'}</p>{history.length > 0 && <p className="mt-1 text-xs text-[var(--muted-foreground)]">近 3 次：{history.slice(0, 3).map((review) => statusMark(review.status)).join(' ')} · 最近 {formatReviewTimestamp(history[0].reviewedAt)}</p>}</div><button type="button" disabled={doneToday} onClick={() => onStart(subjectName, cue.unit, [cue.id], false)} className="rounded-full border border-[var(--card-border)] px-3 py-1.5 text-xs font-semibold hover:border-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40">{doneToday ? '明天再学' : '学习这条'}</button></div></article>; })}</div></section>)}{!selectedCues.length && <p className="rounded-2xl border border-dashed border-[var(--card-border)] px-4 py-8 text-center text-sm text-[var(--muted-foreground)]">当前范围没有 Cue；可以选其他单元或范围。</p>}</div>
+          <div className="mt-3 max-h-[42rem] space-y-5 overflow-y-auto pr-1">{[...cueGroups].map(([groupUnit, items]) => <section key={groupUnit} className="rounded-2xl border border-[var(--card-border)] p-4"><h4 className="font-semibold">{groupUnit} <span className="ml-1 text-xs font-normal text-[var(--muted-foreground)]">{items.length} 条</span></h4><div className="mt-3 space-y-2">{items.map((cue) => { const history = reviewsByCue.get(cue.id) ?? []; const doneToday = reviewedToday(cue); return <article key={cue.id} style={{ contentVisibility: 'auto', containIntrinsicSize: '120px' }} className="rounded-xl bg-black/[.035] p-3 dark:bg-white/[.05]"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2 text-xs"><input type="checkbox" aria-label={`选择 ${cue.prompt}`} disabled={doneToday} checked={selectedIds.has(cue.id)} onChange={(event) => setSelection((previous) => ({ ...previous, [cue.id]: event.target.checked }))} /><span className="rounded-full bg-[var(--card)] px-2 py-0.5 font-semibold">{cue.status ? statusMark(cue.status) : '未验证'}</span><span className="text-[var(--muted-foreground)]">{cue.subsection || groupUnit} · {cue.type.toUpperCase()}</span>{doneToday && <span className="font-medium text-emerald-700 dark:text-emerald-300">今日已完成</span>}</div><div className="mt-2 font-medium"><LatexRenderer content={cue.prompt} /></div><p className="mt-2 text-xs text-[var(--muted-foreground)]">难度 {difficultyLabels[effectiveCueDifficulty(cue, history)]} · 检索 {history.length} 次 · 连续 √ {cue.streak} · 当前间隔 {cue.intervalDays} 天 · 下次 {cue.nextReviewDate ?? '未排期'}</p>{history.length > 0 && <p className="mt-1 text-xs text-[var(--muted-foreground)]">近 3 次：{history.slice(0, 3).map((review) => statusMark(review.status)).join(' ')} · 最近 {formatReviewTimestamp(history[0].reviewedAt)}</p>}</div><button type="button" disabled={doneToday} onClick={() => onStart(subjectName, cue.unit, [cue.id], false)} className="rounded-full border border-[var(--card-border)] px-3 py-1.5 text-xs font-semibold hover:border-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40">{doneToday ? '明天再学' : '学习这条'}</button></div></article>; })}</div></section>)}{selectedCues.length > previewLimit && <div className="flex items-center justify-center gap-2 py-2"><button type="button" onClick={() => setPreviewLimit((n) => n + 60)} className="rounded-full border border-[var(--card-border)] px-4 py-1.5 text-xs font-semibold hover:border-[var(--brand)]">加载更多（已显示 {previewLimit} / {selectedCues.length} 条）</button><button type="button" onClick={() => setPreviewLimit(selectedCues.length)} className="rounded-full px-3 py-1.5 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">显示全部</button></div>}{!selectedCues.length && <p className="rounded-2xl border border-dashed border-[var(--card-border)] px-4 py-8 text-center text-sm text-[var(--muted-foreground)]">当前范围没有 Cue；可以选其他单元或范围。</p>}</div>
+      </>}
     </details>
     <details className="rounded-3xl border border-[var(--card-border)] bg-[var(--card)] p-5 text-sm leading-6 text-[var(--muted-foreground)]"><summary className="cursor-pointer font-semibold text-[var(--foreground)]">学习帮助与外接键盘快捷键</summary>空格 / Enter 显示、隐藏答案；←/→/↑/↓ 切换；显示答案后 C/P/X 或 1/2/3 标记 √/△/○；Esc 自动保存并退出。</details>
     <p className="px-2 text-sm leading-6 text-[var(--muted-foreground)] md:hidden">点击题目卡片查看答案；选择题先点选项。底部可判定状态和切换题目，“目录与帮助”打开题目目录和键盘说明。乱序、答题卡和结束本轮可直接操作。</p>
@@ -1030,16 +2312,34 @@ function CueReviewDetailsDialog({ cue, reviews, onClose, onDifficulty }: { cue: 
   </div>;
 }
 
-function CueHierarchy({ cues, reviews, onDelete, onEdit, onDifficulty, searchHits }: { searchHits?: CueSearchHit[]; cues: StudyCue[]; reviews: CueReview[]; onDifficulty?: (id: string, difficulty?: CueDifficulty) => void; onDelete: (cue: StudyCue) => void; onEdit?: (cue: StudyCue) => void }) {
-  const [detailCueId, setDetailCueId] = useState('');
-  const grouped = searchHits ? [{ subject: '搜索结果', units: [{ unit: '大标题 → 小标题 → 答案 → MS', subsections: [{ subsection: '', cues }] }] }] : groupCues(cues);
-  const hitById = new Map(searchHits?.map(hit => [hit.cue.id, hit]));
-  const reviewsByCue = new Map<string, CueReview[]>();
-  for (const review of reviews) reviewsByCue.set(review.cueId, [...(reviewsByCue.get(review.cueId) ?? []), review]);
-  const detailCue = cues.find((cue) => cue.id === detailCueId);
-  if (!cues.length) return <p className="mt-4 rounded-2xl border border-dashed border-[var(--card-border)] py-10 text-center text-sm text-[var(--muted-foreground)]">还没有匹配的 Cue。</p>;
-  return <><div className="mt-4 space-y-5 pb-6">{grouped.map((subject) => <section key={subject.subject} className="rounded-3xl border border-[var(--card-border)] p-5"><h4 className="flex items-center gap-2 text-lg font-semibold"><span aria-hidden="true" className="material-icons-round text-xl text-[var(--brand)]">school</span>{subject.subject}</h4>{subject.units.map((unitGroup) => <div key={unitGroup.unit} className="ml-2 mt-4 border-l-2 border-[var(--card-border)] pl-5"><h5 className="font-semibold text-[var(--brand)]">{unitGroup.unit}</h5>{unitGroup.subsections.map((subsectionGroup) => <div key={subsectionGroup.subsection || unitGroup.unit} className="mt-4"><div className="mt-2 grid gap-3 xl:grid-cols-2">{subsectionGroup.cues.map((cue) => { const hit = hitById.get(cue.id); const cueReviews = (reviewsByCue.get(cue.id) ?? []).toSorted((left, right) => right.reviewedAt.localeCompare(left.reviewedAt)); const recent = cueReviews.slice(0, 3).toReversed(); return <article key={cue.id} className="rounded-2xl bg-black/[.035] p-4 dark:bg-white/[.06]"><div className="flex items-start gap-3"><div className="min-w-0 flex-1"><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-[var(--muted-foreground)]">[{cue.type.toUpperCase()}]</span><div className="flex items-center gap-1" aria-label="最近 3 次测试结果"><span className="mr-1 text-[10px] text-[var(--muted-foreground)]">近3次</span>{recent.length ? recent.map((review) => <span key={review.id} title={formatReviewTimestamp(review.reviewedAt)} className={`grid h-6 w-6 place-items-center rounded-full text-[11px] font-bold ${cueStatusTone(review.status)}`}>{statusMark(review.status)}</span>) : <span className="text-[10px] text-[var(--muted-foreground)]">暂无</span>}</div></div><div className="font-semibold">{hit && <div className="mb-2 text-xs font-normal text-[var(--muted-foreground)]">{cue.subjectName} · {cue.unit}{cue.subsection ? ` · ${cue.subsection}` : ''}</div>}<LatexRenderer content={cue.prompt} /></div><CueSource cue={cue} />{cue.subtitle && <div className="mt-1 text-xs leading-5 text-[var(--muted-foreground)]"><LatexRenderer content={cue.subtitle} /></div>}{cue.answer && <div className="mt-2 text-sm leading-6"><span className="mr-1 font-medium">参考：</span><LatexRenderer content={cue.answer} /></div>}{cue.markingPoints.length > 0 && <div className="mt-2 space-y-1 text-xs leading-5 text-[var(--muted-foreground)]"><span className="font-medium">Marking points：</span>{cue.markingPoints.map((point) => <div key={point} className="pl-2"><LatexRenderer content={point} /></div>)}</div>}{hit && <div className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-amber-200/60 bg-amber-50/50 p-3 text-sm dark:border-amber-800/60 dark:bg-amber-950/20"><span className="mr-2 text-xs text-[var(--muted-foreground)]">命中{({prompt:'大标题',subtitle:'小标题',answer:'答案',ms:'MS',location:'学科或单元'})[hit.field]}</span>{cueHighlightParts(hit.text, hit.terms).map((part,index) => part.hit ? <mark key={index} className="rounded bg-amber-200 px-0.5 text-amber-950 dark:bg-amber-700 dark:text-white">{part.text}</mark> : <span key={index}>{part.text}</span>)}</div>}<div className="mt-3 flex flex-wrap items-center gap-2 text-xs"><span className={`rounded-full px-2 py-1 font-bold ${cue.status ? cueStatusTone(cue.status) : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-200'}`}>{cue.status ? statusMark(cue.status) : '未验证'}</span><CuePracticeHistoryBadge reviews={cueReviews} cueId={cue.id} /><span className="text-[var(--muted-foreground)]">{CUE_DISPLAY_OPTIONS.find((item) => item.value === (cue.display ?? 'standard'))?.label}</span><span className="text-[var(--muted-foreground)]">检索 {cueReviews.length} 次</span><span className="text-[var(--muted-foreground)]">连续通过 {cue.streak}</span><span className="text-[var(--muted-foreground)]">间隔 {cue.intervalDays} 天</span>{cue.nextReviewDate && <span className="text-[var(--muted-foreground)]">下次 {cue.nextReviewDate}</span>}</div><div className="mt-4 flex flex-wrap gap-2">{onEdit && <button type="button" onClick={() => onEdit(cue)} className="min-h-11 rounded-full border border-[var(--brand)] px-4 py-2 text-xs font-semibold text-[var(--brand)]">编辑 Cue</button>}<button type="button" onClick={() => setDetailCueId(cue.id)} className="inline-flex items-center gap-1 rounded-full border border-[var(--card-border)] px-3 py-1.5 text-xs font-semibold hover:border-[var(--brand)] hover:text-[var(--brand)]"><span aria-hidden="true" className="material-icons-round text-base">info</span>详细信息</button><button type="button" onClick={() => onDelete(cue)} className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-[var(--muted-foreground)] hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"><span aria-hidden="true" className="material-icons-round text-base">delete</span>删除</button></div></div></div></article>; })}</div></div>)}</div>)}</section>)}</div>{detailCue && <CueReviewDetailsDialog onDifficulty={onDifficulty ? (difficulty) => onDifficulty(detailCue.id, difficulty) : undefined} cue={detailCue} reviews={reviewsByCue.get(detailCue.id) ?? []} onClose={() => setDetailCueId('')} />}</>;
+function indexReviewsByCue(reviews: CueReview[], sortDesc = false): Map<string, CueReview[]> {
+  const map = new Map<string, CueReview[]>();
+  for (const review of reviews) {
+    const arr = map.get(review.cueId);
+    if (arr) arr.push(review); else map.set(review.cueId, [review]);
+  }
+  if (sortDesc) {
+    for (const arr of map.values()) {
+      if (arr.length > 1) arr.sort((left, right) => right.reviewedAt.localeCompare(left.reviewedAt));
+    }
+  }
+  return map;
 }
+
+const CUE_HIERARCHY_PAGE_SIZE = 40;
+
+const CueHierarchy = memo(function CueHierarchy({ cues, reviews, reviewsByCue: externalReviewsByCue, onDelete, onEdit, onDifficulty, searchHits }: { searchHits?: CueSearchHit[]; cues: StudyCue[]; reviews: CueReview[]; reviewsByCue?: Map<string, CueReview[]>; onDifficulty?: (id: string, difficulty?: CueDifficulty) => void; onDelete: (cue: StudyCue) => void; onEdit?: (cue: StudyCue) => void }) {
+  const [detailCueId, setDetailCueId] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState(CUE_HIERARCHY_PAGE_SIZE);
+  useEffect(() => { setVisibleLimit(CUE_HIERARCHY_PAGE_SIZE); }, [cues]);
+  const visibleCues = useMemo(() => cues.slice(0, visibleLimit), [cues, visibleLimit]);
+  const grouped = useMemo(() => searchHits ? [{ subject: '搜索结果', units: [{ unit: '大标题 → 小标题 → 答案 → MS', subsections: [{ subsection: '', cues: visibleCues }] }] }] : groupCues(visibleCues), [searchHits, visibleCues]);
+  const hitById = useMemo(() => new Map(searchHits?.map(hit => [hit.cue.id, hit])), [searchHits]);
+  const internalReviewsByCue = useMemo(() => externalReviewsByCue ?? indexReviewsByCue(reviews, true), [externalReviewsByCue, reviews]);
+  const detailCue = useMemo(() => detailCueId ? cues.find((cue) => cue.id === detailCueId) : undefined, [detailCueId, cues]);
+  if (!cues.length) return <p className="mt-4 rounded-2xl border border-dashed border-[var(--card-border)] py-10 text-center text-sm text-[var(--muted-foreground)]">还没有匹配的 Cue。</p>;
+  return <><div className="mt-4 space-y-5 pb-6">{grouped.map((subject) => <section key={subject.subject} className="rounded-3xl border border-[var(--card-border)] p-5"><h4 className="flex items-center gap-2 text-lg font-semibold"><span aria-hidden="true" className="material-icons-round text-xl text-[var(--brand)]">school</span>{subject.subject}</h4>{subject.units.map((unitGroup) => <div key={unitGroup.unit} className="ml-2 mt-4 border-l-2 border-[var(--card-border)] pl-5"><h5 className="font-semibold text-[var(--brand)]">{unitGroup.unit}</h5>{unitGroup.subsections.map((subsectionGroup) => <div key={subsectionGroup.subsection || unitGroup.unit} className="mt-4"><div className="mt-2 grid gap-3 xl:grid-cols-2">{subsectionGroup.cues.map((cue) => { const hit = hitById.get(cue.id); const cueReviews = internalReviewsByCue.get(cue.id) ?? []; const recent = cueReviews.slice(0, 3).toReversed(); return <article key={cue.id} style={{ contentVisibility: 'auto', containIntrinsicSize: '210px' }} className="rounded-2xl bg-black/[.035] p-4 dark:bg-white/[.06]"><div className="flex items-start gap-3"><div className="min-w-0 flex-1"><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-[var(--muted-foreground)]">[{cue.type.toUpperCase()}]{cue.examples?.length ? ` · 💡 ${cue.examples.length} 个实例` : ''}</span><div className="flex items-center gap-1" aria-label="最近 3 次测试结果"><span className="mr-1 text-[10px] text-[var(--muted-foreground)]">近3次</span>{recent.length ? recent.map((review) => <span key={review.id} title={formatReviewTimestamp(review.reviewedAt)} className={`grid h-6 w-6 place-items-center rounded-full text-[11px] font-bold ${cueStatusTone(review.status)}`}>{statusMark(review.status)}</span>) : <span className="text-[10px] text-[var(--muted-foreground)]">暂无</span>}</div></div><div className="font-semibold">{hit && <div className="mb-2 text-xs font-normal text-[var(--muted-foreground)]">{cue.subjectName} · {cue.unit}{cue.subsection ? ` · ${cue.subsection}` : ''}</div>}<LatexRenderer content={cue.prompt} /></div><CueSource cue={cue} />{cue.subtitle && <div className="mt-1 text-xs leading-5 text-[var(--muted-foreground)]"><LatexRenderer content={cue.subtitle} /></div>}{cue.answer && <div className="mt-2 text-sm leading-6"><span className="mr-1 font-medium">参考：</span><LatexRenderer content={cue.answer} /></div>}{cue.markingPoints.length > 0 && <div className="mt-2 space-y-1 text-xs leading-5 text-[var(--muted-foreground)]"><span className="font-medium">Marking points：</span>{cue.markingPoints.map((point, pointIdx) => <div key={`${pointIdx}-${point}`} className="pl-2"><LatexRenderer content={point} /></div>)}</div>}{hit && <div className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-amber-200/60 bg-amber-50/50 p-3 text-sm dark:border-amber-800/60 dark:bg-amber-950/20"><span className="mr-2 text-xs text-[var(--muted-foreground)]">命中{({prompt:'大标题',subtitle:'小标题',answer:'答案',ms:'MS',location:'学科或单元'})[hit.field]}</span>{cueHighlightParts(hit.text, hit.terms).map((part,index) => part.hit ? <mark key={index} className="rounded bg-amber-200 px-0.5 text-amber-950 dark:bg-amber-700 dark:text-white">{part.text}</mark> : <span key={index}>{part.text}</span>)}</div>}<div className="mt-3 flex flex-wrap items-center gap-2 text-xs"><span className={`rounded-full px-2 py-1 font-bold ${cue.status ? cueStatusTone(cue.status) : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-200'}`}>{cue.status ? statusMark(cue.status) : '未验证'}</span><CuePracticeHistoryBadge reviews={cueReviews} cueId={cue.id} /><span className="text-[var(--muted-foreground)]">{CUE_DISPLAY_OPTIONS.find((item) => item.value === (cue.display ?? 'standard'))?.label}</span><span className="text-[var(--muted-foreground)]">检索 {cueReviews.length} 次</span><span className="text-[var(--muted-foreground)]">连续通过 {cue.streak}</span><span className="text-[var(--muted-foreground)]">间隔 {cue.intervalDays} 天</span>{cue.nextReviewDate && <span className="text-[var(--muted-foreground)]">下次 {cue.nextReviewDate}</span>}</div><div className="mt-4 flex flex-wrap gap-2">{onEdit && <button type="button" onClick={() => onEdit(cue)} className="min-h-11 rounded-full border border-[var(--brand)] px-4 py-2 text-xs font-semibold text-[var(--brand)]">编辑 Cue</button>}<button type="button" onClick={() => setDetailCueId(cue.id)} className="inline-flex items-center gap-1 rounded-full border border-[var(--card-border)] px-3 py-1.5 text-xs font-semibold hover:border-[var(--brand)] hover:text-[var(--brand)]"><span aria-hidden="true" className="material-icons-round text-base">info</span>详细信息</button><button type="button" onClick={() => onDelete(cue)} className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-[var(--muted-foreground)] hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"><span aria-hidden="true" className="material-icons-round text-base">delete</span>删除</button></div></div></div></article>; })}</div></div>)}</div>)}</section>)}</div>{cues.length > visibleLimit && <div className="flex flex-wrap items-center justify-center gap-3 pb-6"><button type="button" onClick={() => setVisibleLimit((n) => n + 60)} className="rounded-full border border-[var(--brand)] bg-[var(--brand)]/10 px-5 py-2 text-xs font-semibold text-[var(--brand)] hover:bg-[var(--brand)]/20">加载更多（+60 条 · 当前已显示 {visibleLimit} / {cues.length} 条）</button><button type="button" onClick={() => setVisibleLimit(cues.length)} className="rounded-full border border-[var(--card-border)] px-4 py-2 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">显示全部 {cues.length} 条</button></div>}{detailCue && <CueReviewDetailsDialog onDifficulty={onDifficulty ? (difficulty) => onDifficulty(detailCue.id, difficulty) : undefined} cue={detailCue} reviews={internalReviewsByCue.get(detailCue.id) ?? []} onClose={() => setDetailCueId('')} />}</>;
+});
 
 function CueBulkImportDialog({ subjectName, knownUnits, cues, onClose, onApply, saveOnRead = false }: { subjectName: string; knownUnits: string[]; cues: StudyCue[]; onClose: () => void; onApply: (operations: CueBulkOperation[], markAsBatch?: boolean) => void | { createdCount: number; modifiedCount: number }; saveOnRead?: boolean }) {
   const [mode, setMode] = useState<'json' | 'ai'>('json');
@@ -1185,7 +2485,7 @@ function SimilarCueToolDialog({ subjectName, cues, decisions, onDecisionsChange,
   </div>;
 }
 
-function CueManagerDialog({ cues, reviews, drafts = [], catalog, collectionUpdates, changeHistory, similarityDecisions, onSimilarityDecisionsChange, reminderDays, initialSubjectName, showMastered, onClose, onChange, onDeleteCue }: { cues: StudyCue[]; reviews: CueReview[]; drafts?: CueStudyDraft[]; catalog: LearningCatalogSubject[]; collectionUpdates: CueCollectionUpdate[]; changeHistory: CueChangeRecord[]; similarityDecisions: CueSimilarityDecision[]; onSimilarityDecisionsChange: (update: (current: CueSimilarityDecision[]) => CueSimilarityDecision[]) => void; reminderDays: number; initialSubjectName?: string; showMastered: boolean; onClose: () => void; onChange: (cues: StudyCue[], catalog?: LearningCatalogSubject[], batchUpdate?: CueCollectionUpdate, source?: CueChangeSource) => void; onDeleteCue: (cueId: string) => Promise<void> }) {
+function CueManagerDialog({ cues, reviews, drafts = [], catalog, collectionUpdates, changeHistory, similarityDecisions, onSimilarityDecisionsChange, reminderDays, initialSubjectName, showMastered, onClose, onChange, onDeleteCue, onExportFullBackup, onRestoreFullBackup }: { cues: StudyCue[]; reviews: CueReview[]; drafts?: CueStudyDraft[]; catalog: LearningCatalogSubject[]; collectionUpdates: CueCollectionUpdate[]; changeHistory: CueChangeRecord[]; similarityDecisions: CueSimilarityDecision[]; onSimilarityDecisionsChange: (update: (current: CueSimilarityDecision[]) => CueSimilarityDecision[]) => void; reminderDays: number; initialSubjectName?: string; showMastered: boolean; onClose: () => void; onChange: (cues: StudyCue[], catalog?: LearningCatalogSubject[], batchUpdate?: CueCollectionUpdate, source?: CueChangeSource, changeMeta?: CueChangeRecord['meta']) => void; onDeleteCue: (cueId: string) => Promise<void>; onExportFullBackup?: () => void; onRestoreFullBackup?: (backup: CueFullBackup) => void }) {
   const [subjectName, setSubjectName] = useState(() => catalog.some((item) => item.name === initialSubjectName) ? initialSubjectName ?? '' : '');
   const [unit, setUnit] = useState('');
   const [subsection, setSubsection] = useState('');
@@ -1216,6 +2516,7 @@ function CueManagerDialog({ cues, reviews, drafts = [], catalog, collectionUpdat
   const [similarityTool, setSimilarityTool] = useState(false);
   const [memoryImport, setMemoryImport] = useState(false);
   const [exchangeImport, setExchangeImport] = useState(false);
+  const [batchImageImport, setBatchImageImport] = useState(false);
   const [includeExchangePrompt, setIncludeExchangePrompt] = useState(false);
   const [exportScope, setExportScope] = useState<'all' | 'subject' | 'cards'>('all');
   const [exportSubject, setExportSubject] = useState('');
@@ -1250,34 +2551,58 @@ function CueManagerDialog({ cues, reviews, drafts = [], catalog, collectionUpdat
   useEffect(() => {
     if (!editorDraftReady) return;
     const draft = { deepUnderstanding, examStatus, examHistory, sourceKind, source: cueSource, sourceLocation, sourceUrl, subjectName, unit, subsection, editingId, prompt, subtitle, answer, type, display, choices, correctChoice, markingPoints };
-    try {
-      if (cueManagerEditorDraftHasContent(draft)) writeCueManagerEditorDraft(window.sessionStorage, draft);
-      else clearCueManagerEditorDraft(window.sessionStorage);
-    } catch { /* Keep the editor usable if this browser blocks session storage. */ }
+    const timer = window.setTimeout(() => {
+      try {
+        if (cueManagerEditorDraftHasContent(draft)) writeCueManagerEditorDraft(window.sessionStorage, draft);
+        else clearCueManagerEditorDraft(window.sessionStorage);
+      } catch { /* Keep the editor usable if this browser blocks session storage. */ }
+    }, 300);
+    return () => window.clearTimeout(timer);
   }, [editorDraftReady, deepUnderstanding, examStatus, examHistory, sourceKind, cueSource, sourceLocation, sourceUrl, subjectName, unit, subsection, editingId, prompt, subtitle, answer, type, display, choices, correctChoice, markingPoints]);
-  const selectedSubjectConfig = catalog.find((item) => item.name === subjectName);
-  const latestCollectionUpdate = collectionUpdates.filter((update) => update.subjectName === subjectName && isRecordedCueCollectionBatch(update)).toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0];
-  const enrichmentCues = cues.filter((cue) => cue.subjectName === subjectName);
-  const filterSubjects = [...new Set(cues.map((cue) => cue.subjectName))];
-  const filterUnits = [...new Set(cues.filter((cue) => !filterSubject || cue.subjectName === filterSubject).map((cue) => cue.unit))];
-  const reviewsByCue = new Map<string, CueReview[]>();
-  for (const review of reviews) reviewsByCue.set(review.cueId, [...(reviewsByCue.get(review.cueId) ?? []), review]);
-  const scopedCues = cues.filter((cue) => (showMastered || filterStatus !== 'all' || cue.status !== 'stable') && cueMatchesStatusFilter(cue, filterStatus, dateKey(new Date()), reviewsByCue.get(cue.id)) && (!filterSubject || cue.subjectName === filterSubject) && (!filterUnit || cue.unit === filterUnit));
-  const search = searchCues(scopedCues, query);
-  const filtered = search.hits.map(hit => hit.cue);
-  const deleteCue = async (cueId: string): Promise<boolean> => {
-    const cue = cues.find((item) => item.id === cueId);
+  const deferredQuery = useDeferredValue(query);
+  const selectedSubjectConfig = useMemo(() => catalog.find((item) => item.name === subjectName), [catalog, subjectName]);
+  const latestCollectionUpdate = useMemo(() => collectionUpdates.filter((update) => update.subjectName === subjectName && isRecordedCueCollectionBatch(update)).toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0], [collectionUpdates, subjectName]);
+  const enrichmentCues = useMemo(() => cues.filter((cue) => cue.subjectName === subjectName), [cues, subjectName]);
+  const statusCounts = useMemo(() => {
+    let stable = 0, partial = 0, unclear = 0;
+    for (const cue of cues) {
+      if (cue.status === 'stable') stable += 1;
+      else if (cue.status === 'partial') partial += 1;
+      else if (cue.status === 'unclear') unclear += 1;
+    }
+    return { stable, partial, unclear };
+  }, [cues]);
+  const filterSubjects = useMemo(() => [...new Set(cues.map((cue) => cue.subjectName))], [cues]);
+  const filterUnits = useMemo(() => [...new Set(cues.filter((cue) => !filterSubject || cue.subjectName === filterSubject).map((cue) => cue.unit))], [cues, filterSubject]);
+  const reviewsByCue = useMemo(() => indexReviewsByCue(reviews, true), [reviews]);
+  const todayKey = dateKey(new Date());
+  const scopedCues = useMemo(() => cues.filter((cue) => (showMastered || filterStatus !== 'all' || cue.status !== 'stable') && cueMatchesStatusFilter(cue, filterStatus, todayKey, reviewsByCue.get(cue.id)) && (!filterSubject || cue.subjectName === filterSubject) && (!filterUnit || cue.unit === filterUnit)), [cues, showMastered, filterStatus, todayKey, reviewsByCue, filterSubject, filterUnit]);
+  const search = useMemo(() => searchCues(scopedCues, deferredQuery), [scopedCues, deferredQuery]);
+  const filtered = useMemo(() => search.hits.map(hit => hit.cue), [search]);
+  const cuesRef = useRef(cues);
+  cuesRef.current = cues;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const onDeleteCueRef = useRef(onDeleteCue);
+  onDeleteCueRef.current = onDeleteCue;
+  const deleteCue = useCallback(async (cueId: string): Promise<boolean> => {
+    const latestCues = cuesRef.current;
+    const cue = latestCues.find((item) => item.id === cueId);
     if (!cue || !(await siteConfirm(`确定删除这条 Cue 吗？\n\n${cue.prompt.slice(0, 100)}\n\n删除后相关备忘录也会移除。`))) return false;
-    try { await onDeleteCue(cueId); }
+    try { await onDeleteCueRef.current(cueId); }
     catch (error) { await siteAlert(error instanceof Error ? error.message : '删除未保存，请先处理同步状态后重试。'); return false; }
-    onChange(cues.filter((item) => item.id !== cueId));
+    onChangeRef.current(latestCues.filter((item) => item.id !== cueId));
     return true;
-  };
+  }, []);
+  const handleHierarchyDelete = useCallback((cue: StudyCue) => { void deleteCue(cue.id); }, [deleteCue]);
+  const handleHierarchyDifficulty = useCallback((id: string, userDifficulty?: CueDifficulty) => {
+    onChangeRef.current(cuesRef.current.map((cue) => cue.id === id ? { ...cue, userDifficulty } : cue));
+  }, []);
   const makeCue = (item: CueCreateOperation, now: string): StudyCue => {
     const resolvedSubjectName = item.subjectName?.trim() || subjectName;
     const resolvedSubject = catalog.find((subject) => subject.name.trim().toLocaleLowerCase() === resolvedSubjectName.toLocaleLowerCase());
     return {
-      id: taskId(), subjectId: resolvedSubject?.id ?? subjectIdFromName(resolvedSubjectName), subjectName: resolvedSubject?.name ?? resolvedSubjectName, unit: item.unit, subsection: item.subsection ?? '',
+      id: taskId(), ...(item.externalId ? { externalId: item.externalId } : {}), ...(item.issueCode ? { issueCode: item.issueCode } : {}), ...(item.stuckStep ? { stuckStep: item.stuckStep } : {}), ...(item.nextVerifyPrompt ? { nextVerifyPrompt: item.nextVerifyPrompt } : {}), subjectId: resolvedSubject?.id ?? subjectIdFromName(resolvedSubjectName), subjectName: resolvedSubject?.name ?? resolvedSubjectName, unit: item.unit, subsection: item.subsection ?? '',
       ...(item.deepUnderstanding !== undefined ? {deepUnderstanding:item.deepUnderstanding} : {}), examStatus: item.examStatus, examHistory: item.examHistory, sourceKind: item.sourceKind, source: item.source, sourceLocation: item.sourceLocation, sourceUrl: item.sourceUrl,
       prompt: item.prompt, ...(item.subtitle ? { subtitle: item.subtitle } : {}), ...(item.answer ? { answer: item.answer } : {}), type: item.type, display: item.display, ...(item.choices ? { choices: item.choices, correctChoice: item.correctChoice } : {}), markingPoints: item.markingPoints,
       version: 1, intervalDays: 0, easeFactor: 2.5, streak: 0, nextReviewDate: addCalendarDays(dateKey(new Date()), 1), createdAt: now, updatedAt: now,
@@ -1289,7 +2614,7 @@ function CueManagerDialog({ cues, reviews, drafts = [], catalog, collectionUpdat
     setChoices(''); setCorrectChoice(0); setMarkingPoints(''); setType('general'); setDisplay('standard');
     try { clearCueManagerEditorDraft(window.sessionStorage); } catch { /* The editor still resets in memory. */ }
   };
-  const editCue = (cue: StudyCue) => {
+  const editCue = useCallback((cue: StudyCue) => {
     setDeepUnderstanding(cue.deepUnderstanding);
     setSourceKind(cue.sourceKind ?? ''); setCueSource(cue.source ?? ''); setSourceLocation(cue.sourceLocation ?? ''); setSourceUrl(cue.sourceUrl ?? ''); setExamStatus(cue.examStatus ?? 'unknown'); setExamHistory(cue.examHistory ?? '');
     setEditingId(cue.id); setSubjectName(cue.subjectName); setUnit(cue.unit); setSubsection(cue.subsection);
@@ -1300,7 +2625,7 @@ function CueManagerDialog({ cues, reviews, drafts = [], catalog, collectionUpdat
       editorRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
       editorRef.current?.focus({ preventScroll: true });
     });
-  };
+  }, []);
   const createCue = (event: React.FormEvent) => {
     event.preventDefault();
     if (!subjectName || !unit || !prompt.trim()) return;
@@ -1338,7 +2663,7 @@ function CueManagerDialog({ cues, reviews, drafts = [], catalog, collectionUpdat
       ...(manuallyMarked ? { manuallyMarked: true } : {}),
     };
   };
-  const applyBulkOperations = (operations: CueBulkOperation[], targetSubjectName = subjectName, markAsBatch = false, source: CueChangeSource = 'import') => {
+  const applyBulkOperations = (operations: CueBulkOperation[], targetSubjectName = subjectName, markAsBatch = false, source: CueChangeSource = 'import', changeMeta?: CueChangeRecord['meta']) => {
     const now = new Date().toISOString();
     const beforeById = new Map(cues.map((cue) => [cue.id, cue]));
     const appliedCues = applyCueBulkOperations(cues, operations, (item) => makeCue(item, now), now);
@@ -1357,32 +2682,32 @@ function CueManagerDialog({ cues, reviews, drafts = [], catalog, collectionUpdat
       return additions.length ? { ...subject, units: [...subject.units, ...additions.map((name) => ({ name, subsections: [] }))] } : subject;
     });
     const summary = cueCollectionSummaryForSubject(cues, updatedCues, targetSubjectName);
-    onChange(updatedCues, nextCatalog, isCueCollectionBatch(summary, markAsBatch) ? collectionUpdate(now, summary, markAsBatch) : undefined, source);
+    onChange(updatedCues, nextCatalog, isCueCollectionBatch(summary, markAsBatch) ? collectionUpdate(now, summary, markAsBatch) : undefined, source, changeMeta);
     return { createdCount, modifiedCount };
   };
-  const exportSubjects = [...new Set(cues.map(cue => cue.subjectName))];
-  const exportCards = exportScope === 'all' ? cues : exportScope === 'subject'
+  const exportSubjects = filterSubjects;
+  const exportCards = useMemo(() => exportScope === 'all' ? cues : exportScope === 'subject'
     ? cues.filter(cue => cue.subjectName === exportSubject)
-    : cues.filter(cue => exportCardIds.includes(cue.id));
-  const exportMatches = exportScope === 'cards' ? cues.filter(cue => `${cue.subjectName} ${cue.unit} ${cue.prompt}`.toLocaleLowerCase().includes(exportQuery.trim().toLocaleLowerCase())) : [];
-  const exchangeJson = () => JSON.stringify(createCueExchangeBundle(exportCards, undefined, { includePrompt: includeExchangePrompt }), null, 2);
+    : cues.filter(cue => exportCardIds.includes(cue.id)), [cues, exportScope, exportSubject, exportCardIds]);
+  const exportMatches = useMemo(() => exportScope === 'cards' ? cues.filter(cue => `${cue.subjectName} ${cue.unit} ${cue.prompt}`.toLocaleLowerCase().includes(exportQuery.trim().toLocaleLowerCase())) : [], [cues, exportScope, exportQuery]);
+  const exchangeJson = () => JSON.stringify(createCueExchangeBundle(exportCards, undefined, { includePrompt: includeExchangePrompt, forAi: true }), null, 2);
   const copyExchange = async () => {
     try {
       await navigator.clipboard.writeText(exchangeJson());
-      setEditNotice(`已复制 ${exportCards.length} 张 CUE${includeExchangePrompt ? '（含 AI 提示词）' : ''}。`);
+      setEditNotice(`已复制 ${exportCards.length} 张 AI 交换 CUE${includeExchangePrompt ? '（含 AI 提示词）' : ''}。`);
     } catch {
-      setEditNotice('剪贴板不可用，可通过“下载 JSON”获取文件。');
+      setEditNotice('剪贴板不可用，可通过“下载 AI JSON”获取文件。');
     }
   };
   const exportExchange = () => {
     const url = URL.createObjectURL(new Blob([exchangeJson()], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `jackyun-cues-${dateKey(new Date())}.json`;
+    link.download = `jackyun-cues-ai-${dateKey(new Date())}.json`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  return <div className={`${styles.cueManager} fixed inset-0 z-[70] grid place-items-center bg-black/45 p-2 sm:p-4 backdrop-blur-sm`} role="dialog" aria-modal="true" aria-labelledby="cue-manager-title" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+  return <div className={`${styles.cueManager} fixed inset-0 z-[70] grid place-items-center bg-black/55 p-2 sm:p-4`} role="dialog" aria-modal="true" aria-labelledby="cue-manager-title" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="grid h-[94dvh] min-h-0 w-full max-w-[1500px] grid-rows-[auto_auto] overflow-y-auto xl:grid-rows-[auto_minmax(0,1fr)] xl:overflow-hidden rounded-3xl border border-[var(--card-border)] bg-[var(--card)] shadow-2xl xl:grid-cols-[400px_minmax(0,1fr)] xl:grid-rows-1">
       <form ref={editorRef} tabIndex={-1} onSubmit={createCue} className="min-h-0 xl:overflow-y-auto xl:overscroll-contain border-b border-[var(--card-border)] p-6 xl:max-h-none xl:border-b-0 xl:border-r">
         <div className="flex items-center justify-between"><div><h2 id="cue-manager-title" className="text-xl font-semibold">知识 CUE 管理</h2><p className="mt-1 text-xs text-[var(--muted-foreground)]">单条添加时选择大单元；批量 / AI 导入只需先选择学科，每条 Cue 可使用不同大单元。</p></div><button type="button" onClick={onClose} aria-label="关闭" className="grid h-10 w-10 place-items-center rounded-full hover:bg-black/5"><span aria-hidden="true" className="material-icons-round">close</span></button></div>
@@ -1392,28 +2717,40 @@ function CueManagerDialog({ cues, reviews, drafts = [], catalog, collectionUpdat
             <div className="space-y-2 pb-3 text-sm">
               <button type="button" onClick={() => setExchangeImport(true)} className="min-h-10 w-full rounded-lg border border-[var(--card-border)] px-3 text-left">卡片 JSON · 逐条对比</button>
               <button type="button" onClick={() => setMemoryImport(true)} className="min-h-10 w-full rounded-lg border border-[var(--card-border)] px-3 text-left">定义与对比记忆</button>
+              {process.env.NEXT_PUBLIC_JACKYUN_DESKTOP === '1' && <button type="button" onClick={() => setBatchImageImport(true)} className="min-h-10 w-full rounded-lg border border-[var(--brand)]/45 bg-[var(--brand)]/10 px-3 text-left font-semibold text-[var(--brand)] hover:bg-[var(--brand)]/20">🖼️ 批量 / AI 导入图片（按编号或识图）</button>}
               <label className="flex flex-wrap items-center gap-2">批量更新科目<select value={subjectName} onChange={event => { setSubjectName(event.target.value); setUnit(''); }} className="min-h-10 rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-2"><option value="">选择科目</option>{catalog.map(subject => <option key={subject.id}>{subject.name}</option>)}</select></label>
               <button type="button" disabled={!subjectName} onClick={() => setBulkImport(true)} className="min-h-10 w-full rounded-lg border border-[var(--card-border)] px-3 text-left disabled:opacity-40">批量创建 / 修改 Cue</button>
             </div>
           </details>
           <details name="cue-data-transfer" className="rounded-xl border border-[var(--card-border)] px-3">
-            <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">导出</summary>
-            <div className="space-y-2 pb-3 text-sm">
-              <label className="flex items-center gap-2">范围<select value={exportScope} onChange={event => setExportScope(event.target.value as typeof exportScope)} className="min-h-10 rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-2"><option value="all">全部 CUE</option><option value="subject">按科目</option><option value="cards">选择卡片</option></select></label>
-              {exportScope === 'subject' && <select aria-label="导出科目" value={exportSubject} onChange={event => setExportSubject(event.target.value)} className="min-h-10 w-full rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-2"><option value="">选择科目</option>{exportSubjects.map(name => <option key={name}>{name}</option>)}</select>}
-              {exportScope === 'cards' && <>
-                <input type="search" value={exportQuery} onChange={event => { setExportQuery(event.target.value); setExportVisible(30); }} aria-label="搜索要导出的 CUE" placeholder="搜索科目、单元或题目" className="min-h-10 w-full rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-2" />
-                <div className="max-h-52 overflow-y-auto">{exportMatches.slice(0, exportVisible).map(cue => <label key={cue.id} className="flex min-h-9 items-center gap-2">
-                  <input type="checkbox" checked={exportCardIds.includes(cue.id)} onChange={event => setExportCardIds(ids => event.target.checked ? [...ids, cue.id] : ids.filter(id => id !== cue.id))} /><span>{cue.subjectName} · {cue.prompt}</span>
-                </label>)}
-                {exportMatches.length > exportVisible && <button type="button" onClick={() => setExportVisible(value => value + 30)} className="min-h-9 text-[var(--brand)]">显示更多</button>}</div>
-              </>}
-              <label className="flex min-h-8 items-center gap-2"><input type="checkbox" checked={includeExchangePrompt} onChange={event => setIncludeExchangePrompt(event.target.checked)} />包含 AI 提示词</label>
-              <div className="flex flex-wrap items-center gap-2">
-                <button type="button" disabled={!exportCards.length} onClick={copyExchange} className="min-h-10 rounded-lg border border-[var(--card-border)] px-3 disabled:opacity-40">复制 JSON</button>
-                <button type="button" disabled={!exportCards.length} onClick={exportExchange} className="min-h-10 rounded-lg border border-[var(--card-border)] px-3 disabled:opacity-40">下载 JSON</button>
-                <span className="text-xs text-[var(--muted-foreground)]">{exportCards.length} 张</span>
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">导出（AI 交换 / 完整备份）</summary>
+            <div className="space-y-3 pb-3 text-sm">
+              <div className="space-y-2 rounded-xl border border-[var(--card-border)] bg-[var(--background)] p-3">
+                <p className="text-xs font-semibold text-[var(--brand)]">1. 给 AI 的导出（卡片内容 + 来源 + 稳定 ID）</p>
+                <p className="text-xs text-[var(--muted-foreground)]">不含复习排程噪音，AI 回传只需包含新增或修改的卡片。</p>
+                <label className="flex items-center gap-2 text-xs">范围<select value={exportScope} onChange={event => setExportScope(event.target.value as typeof exportScope)} className="min-h-9 rounded-lg border border-[var(--card-border)] bg-[var(--card)] px-2"><option value="all">全部 CUE</option><option value="subject">按科目</option><option value="cards">选择卡片</option></select></label>
+                {exportScope === 'subject' && <select aria-label="导出科目" value={exportSubject} onChange={event => setExportSubject(event.target.value)} className="min-h-9 w-full rounded-lg border border-[var(--card-border)] bg-[var(--card)] px-2 text-xs"><option value="">选择科目</option>{exportSubjects.map(name => <option key={name}>{name}</option>)}</select>}
+                {exportScope === 'cards' && <>
+                  <input type="search" value={exportQuery} onChange={event => { setExportQuery(event.target.value); setExportVisible(30); }} aria-label="搜索要导出的 CUE" placeholder="搜索科目、单元或题目" className="min-h-9 w-full rounded-lg border border-[var(--card-border)] bg-[var(--card)] px-2 text-xs" />
+                  <div className="max-h-44 overflow-y-auto text-xs">{exportMatches.slice(0, exportVisible).map(cue => <label key={cue.id} className="flex min-h-8 items-center gap-2">
+                    <input type="checkbox" checked={exportCardIds.includes(cue.id)} onChange={event => setExportCardIds(ids => event.target.checked ? [...ids, cue.id] : ids.filter(id => id !== cue.id))} /><span>{cue.subjectName} · {cue.prompt}</span>
+                  </label>)}
+                  {exportMatches.length > exportVisible && <button type="button" onClick={() => setExportVisible(value => value + 30)} className="min-h-8 text-[var(--brand)]">显示更多</button>}</div>
+                </>}
+                <label className="flex min-h-8 items-center gap-2 text-xs"><input type="checkbox" checked={includeExchangePrompt} onChange={event => setIncludeExchangePrompt(event.target.checked)} />附带 AI 增量回传提示词</label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" disabled={!exportCards.length} onClick={copyExchange} className="min-h-9 rounded-lg border border-[var(--card-border)] bg-[var(--card)] px-3 text-xs font-semibold disabled:opacity-40">复制 AI JSON</button>
+                  <button type="button" disabled={!exportCards.length} onClick={exportExchange} className="min-h-9 rounded-lg border border-[var(--card-border)] bg-[var(--card)] px-3 text-xs font-semibold disabled:opacity-40">下载 AI JSON</button>
+                  <span className="text-xs text-[var(--muted-foreground)]">{exportCards.length} 张</span>
+                </div>
               </div>
+              {onExportFullBackup && (
+                <div className="space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/[.05] p-3">
+                  <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">2. 完整备份（卡片 + 复习历史 + 排程 + 草稿）</p>
+                  <p className="text-xs text-[var(--muted-foreground)]">完整导出 {cues.length} 张卡片、{reviews.length} 条复习记录与进行中草稿，可在导入窗口一键恢复。</p>
+                  <button type="button" onClick={onExportFullBackup} className="min-h-9 rounded-lg border border-emerald-500/40 bg-[var(--card)] px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300">下载完整备份 JSON</button>
+                </div>
+              )}
             </div>
           </details>
           <button type="button" onClick={() => setHistoryOpen(true)} className="min-h-10 px-2 text-sm text-[var(--muted-foreground)]">修改 / 导入记录（{changeHistory.length}）</button>
@@ -1426,12 +2763,39 @@ function CueManagerDialog({ cues, reviews, drafts = [], catalog, collectionUpdat
         {(type === 'multiple-choice' || display === 'multiple-choice') && <div className="mt-3 rounded-2xl border border-[var(--card-border)] p-3"><label className="block text-sm font-medium">选择题选项（每行一个）<textarea value={choices} onChange={(event) => setChoices(event.target.value)} rows={4} className="mt-1.5 w-full resize-none rounded-xl border border-[var(--card-border)] bg-[var(--background)] px-3 py-2.5" /></label><label className="mt-3 block text-sm font-medium">正确选项<select value={correctChoice} onChange={(event) => setCorrectChoice(Number(event.target.value))} className="mt-1.5 w-full rounded-xl border border-[var(--card-border)] bg-[var(--background)] px-3 py-2.5">{choices.split('\n').map((item) => item.trim()).filter(Boolean).slice(0, 6).map((item, itemIndex) => <option key={`${itemIndex}-${item}`} value={itemIndex}>{itemIndex + 1} · {item}</option>)}</select></label></div>}
         <div className="mt-5 flex flex-wrap gap-2"><button type="submit" disabled={!subjectName || !unit || type === 'multiple-choice' && choices.split('\n').filter((item) => item.trim()).length < 2} className="rounded-full bg-[var(--brand)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-40 dark:text-[#202124]">{editingId ? '保存修改' : '添加 Cue'}</button>{editingId && <button type="button" onClick={() => { resetEditor(); setEditNotice('已取消编辑。'); }} className="min-h-11 rounded-full border border-[var(--card-border)] px-4 py-2 text-sm">取消编辑</button>}<button type="button" disabled={!subjectName} onClick={() => setBulkImport(true)} className="rounded-full border border-violet-300 px-4 py-2.5 text-sm font-semibold text-violet-700 disabled:opacity-40 dark:border-violet-800 dark:text-violet-200"><span aria-hidden="true" className="material-icons-round mr-1 align-middle text-base">playlist_add</span>批量创建 / 修改 Cue · {enrichmentCues.length} 条现有</button><button type="button" disabled={!subjectName || enrichmentCues.length < 2} onClick={() => setSimilarityTool(true)} className="rounded-full border border-cyan-300 px-4 py-2.5 text-sm font-semibold text-cyan-700 disabled:opacity-40 dark:border-cyan-800 dark:text-cyan-200"><span aria-hidden="true" className="material-icons-round mr-1 align-middle text-base">difference</span>相似 CUE 检查</button><button type="button" disabled={!subjectName} onClick={async () => { if (!(await siteConfirm(`确认已经把「${subjectName}」的全部 Cue 与最新笔记完成整批检查，并且本次没有需要导入的修改吗？`))) return; const now = new Date().toISOString(); onChange(cues, catalog, collectionUpdate(now, { subjectName, createdCount: 0, modifiedCount: 0, totalCueCount: enrichmentCues.length }, true)); }} className="rounded-full border border-amber-300 px-4 py-2.5 text-sm font-semibold text-amber-700 disabled:opacity-40 dark:border-amber-800 dark:text-amber-200"><span aria-hidden="true" className="material-icons-round mr-1 align-middle text-base">event_available</span>本次已检查 · 无需导入</button></div>
       </form>
-      <section className="min-h-0 overflow-y-auto p-6"><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[['全部', cues.length], ['√', cues.filter((cue) => cue.status === 'stable').length], ['△', cues.filter((cue) => cue.status === 'partial').length], ['○', cues.filter((cue) => cue.status === 'unclear').length]].map(([label, value]) => <div key={label} className="rounded-2xl bg-black/[.035] p-3 text-center dark:bg-white/[.06]"><p className="text-xs text-[var(--muted-foreground)]">{label}</p><strong className="mt-1 block text-xl">{value}</strong></div>)}</div><div className="mt-4 grid gap-2 sm:grid-cols-3"><select value={filterSubject} onChange={(event) => { setFilterSubject(event.target.value); setFilterUnit(''); }} aria-label="按学科筛选" className="rounded-xl border border-[var(--card-border)] bg-[var(--background)] px-3 py-2 text-sm"><option value="">全部学科</option>{filterSubjects.map((value) => <option key={value}>{value}</option>)}</select><select value={filterUnit} onChange={(event) => setFilterUnit(event.target.value)} aria-label="按大单元筛选" className="rounded-xl border border-[var(--card-border)] bg-[var(--background)] px-3 py-2 text-sm"><option value="">全部大单元</option>{filterUnits.map((value) => <option key={value}>{value}</option>)}</select><select value={filterStatus} onChange={(event) => setFilterStatus(event.target.value as CueStatusFilter)} aria-label="按状态筛选" className="rounded-xl border border-[var(--card-border)] bg-[var(--background)] px-3 py-2 text-sm"><option value="all">全部 Cue</option><option value="unreviewed">没有最新标记</option><option value="due">今天到期或未排期</option><option value="weak">△ 黄色＋○ 红色</option><option value="unstable">历史不稳定项</option><option value="repeated-weak">近期反复失误</option><option value="recovering">刚转绿待巩固</option><option value="stable">仅 √ 绿色</option><option value="partial">仅 △ 黄色</option><option value="unclear">仅 ○ 红色</option></select></div>{filterStatus === 'unstable' && <p className="mt-2 text-xs text-[var(--muted-foreground)]">包含当前 △ / ○，以及历史失误风险仍高的 √ Cue。</p>}{filterStatus === 'repeated-weak' && <p className="mt-2 text-xs text-[var(--muted-foreground)]">最近 5 次检索中至少 2 次为 △ / ○。</p>}{filterStatus === 'recovering' && <p className="mt-2 text-xs text-[var(--muted-foreground)]">最新为 √，但历史失误风险仍高，需要继续巩固。</p>}<p className="mt-2 text-xs text-[var(--muted-foreground)]">当前显示 {filtered.length} / {cues.length} 条{!showMastered && filterStatus === 'all' ? ' · 设置中已隐藏绿色 Cue，可选“仅 √ 绿色”查看' : ''}</p><input value={query} onChange={(event) => setQuery(event.target.value)} type="search" aria-label="搜索 Cue 管理" placeholder="搜索大标题、小标题、答案或 MS…" className="mt-2 w-full rounded-xl border border-[var(--card-border)] bg-[var(--background)] px-3 py-2 text-sm" />{query.trim() && <p role="status" className="mt-2 text-xs text-[var(--muted-foreground)]">{search.expanded ? '没有直接匹配，已扩大到单元、组合关键词及相近拼写。' : '按大标题、小标题、答案、MS 的命中优先级排序。'}</p>}<CueHierarchy searchHits={query.trim() ? search.hits : undefined} cues={filtered} reviews={reviews} onDifficulty={(id, userDifficulty) => onChange(cues.map((cue) => cue.id === id ? { ...cue, userDifficulty } : cue))} onEdit={editCue} onDelete={async (cue) => { (await deleteCue(cue.id)); }} /></section>
+      <section className="min-h-0 overflow-y-auto p-6"><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[['全部', cues.length], ['√', statusCounts.stable], ['△', statusCounts.partial], ['○', statusCounts.unclear]].map(([label, value]) => <div key={label} className="rounded-2xl bg-black/[.035] p-3 text-center dark:bg-white/[.06]"><p className="text-xs text-[var(--muted-foreground)]">{label}</p><strong className="mt-1 block text-xl">{value}</strong></div>)}</div><div className="mt-4 grid gap-2 sm:grid-cols-3"><select value={filterSubject} onChange={(event) => { setFilterSubject(event.target.value); setFilterUnit(''); }} aria-label="按学科筛选" className="rounded-xl border border-[var(--card-border)] bg-[var(--background)] px-3 py-2 text-sm"><option value="">全部学科</option>{filterSubjects.map((value) => <option key={value}>{value}</option>)}</select><select value={filterUnit} onChange={(event) => setFilterUnit(event.target.value)} aria-label="按大单元筛选" className="rounded-xl border border-[var(--card-border)] bg-[var(--background)] px-3 py-2 text-sm"><option value="">全部大单元</option>{filterUnits.map((value) => <option key={value}>{value}</option>)}</select><select value={filterStatus} onChange={(event) => setFilterStatus(event.target.value as CueStatusFilter)} aria-label="按状态筛选" className="rounded-xl border border-[var(--card-border)] bg-[var(--background)] px-3 py-2 text-sm"><option value="all">全部 Cue</option><option value="unreviewed">没有最新标记</option><option value="due">今天到期或未排期</option><option value="weak">△ 黄色＋○ 红色</option><option value="unstable">历史不稳定项</option><option value="repeated-weak">近期反复失误</option><option value="recovering">刚转绿待巩固</option><option value="stable">仅 √ 绿色</option><option value="partial">仅 △ 黄色</option><option value="unclear">仅 ○ 红色</option></select></div>{filterStatus === 'unstable' && <p className="mt-2 text-xs text-[var(--muted-foreground)]">包含当前 △ / ○，以及历史失误风险仍高的 √ Cue。</p>}{filterStatus === 'repeated-weak' && <p className="mt-2 text-xs text-[var(--muted-foreground)]">最近 5 次检索中至少 2 次为 △ / ○。</p>}{filterStatus === 'recovering' && <p className="mt-2 text-xs text-[var(--muted-foreground)]">最新为 √，但历史失误风险仍高，需要继续巩固。</p>}<p className="mt-2 text-xs text-[var(--muted-foreground)]">当前匹配 {filtered.length} / {cues.length} 条{!showMastered && filterStatus === 'all' ? ' · 设置中已隐藏绿色 Cue，可选“仅 √ 绿色”查看' : ''}</p><input value={query} onChange={(event) => setQuery(event.target.value)} type="search" aria-label="搜索 Cue 管理" placeholder="搜索大标题、小标题、答案或 MS…" className="mt-2 w-full rounded-xl border border-[var(--card-border)] bg-[var(--background)] px-3 py-2 text-sm" />{deferredQuery.trim() && <p role="status" className="mt-2 text-xs text-[var(--muted-foreground)]">{search.expanded ? '没有直接匹配，已扩大到单元、组合关键词及相近拼写。' : '按大标题、小标题、答案、MS 的命中优先级排序。'}</p>}<CueHierarchy searchHits={deferredQuery.trim() ? search.hits : undefined} cues={filtered} reviews={reviews} reviewsByCue={reviewsByCue} onDifficulty={handleHierarchyDifficulty} onEdit={editCue} onDelete={handleHierarchyDelete} /></section>
     </div>
     {historyOpen && <CueChangeHistory records={changeHistory} legacyUpdates={collectionUpdates} onClose={() => setHistoryOpen(false)} />}
     {memoryImport && <MemoryCueImportDialog catalog={catalog} cues={cues} onApply={(operations) => applyBulkOperations(operations, operations[0]?.subjectName ?? subjectName, false, 'memory')} onClose={() => setMemoryImport(false)} />}
-    {exchangeImport && <CueExchangeDialog cues={cues} reviews={reviews} drafts={drafts} onClose={() => setExchangeImport(false)} onApply={(operations) => applyBulkOperations(operations, operations.find((operation) => operation.action === 'create')?.subjectName ?? subjectName, false, 'import')} />}
+    {exchangeImport && (
+      <CueExchangeDialog
+        cues={cues}
+        reviews={reviews}
+        drafts={drafts}
+        onClose={() => setExchangeImport(false)}
+        onApply={(operations, meta) => applyBulkOperations(operations, operations.find((operation) => operation.action === 'create')?.subjectName ?? subjectName, false, 'import', meta)}
+        onDeleteCues={async (cueIds) => {
+          const deletedSet = new Set<string>();
+          let failedCount = 0;
+          for (const id of cueIds) {
+            try {
+              await onDeleteCueRef.current(id);
+              deletedSet.add(id);
+            } catch {
+              failedCount += 1;
+            }
+          }
+          if (deletedSet.size > 0) {
+            onChangeRef.current(cuesRef.current.filter((item) => !deletedSet.has(item.id)));
+          }
+          return { deletedCount: deletedSet.size, failedCount };
+        }}
+        onRestoreBackup={onRestoreFullBackup}
+        onOpenHistory={() => setHistoryOpen(true)}
+      />
+    )}
     {bulkImport && <CueBulkImportDialog subjectName={subjectName} knownUnits={selectedSubjectConfig?.units.map((item) => item.name) ?? []} cues={enrichmentCues} onClose={() => setBulkImport(false)} onApply={(operations, markAsBatch) => applyBulkOperations(operations, subjectName, markAsBatch)} saveOnRead />}
+    {batchImageImport && <DesktopCueBatchImages cues={cues} initialSubjectName={subjectName || filterSubject} onClose={() => setBatchImageImport(false)} />}
     {similarityTool && <SimilarCueToolDialog subjectName={subjectName} cues={enrichmentCues} decisions={similarityDecisions} onDecisionsChange={onSimilarityDecisionsChange} onDelete={deleteCue} onClose={() => setSimilarityTool(false)} />}
   </div>;
 }
@@ -1824,6 +3188,7 @@ export default function ScheduleControl() {
       hydrateLocalSnapshot();
     });
   }, [userId]);
+  useDesktopScheduleSqlBridge({ ready, state, setState, scheduleBaseRef, setPersistenceError });
   useEffect(() => {
     // Explicit completion advances the writer before its result reaches React.
     // Do not submit an older render as a new edit that undoes that completion.
@@ -1938,12 +3303,36 @@ export default function ScheduleControl() {
   const completedToday = now ? Object.values(state.completions).filter((completion) => dateKey(new Date(completion.completedAt)) === todayKey).length : 0;
   const reviewDue = tasks.filter((task) => REVIEW_TYPES.has(task.type)).length;
   const reviewCues = state.cues;
-  const cueStudyIdsKey = JSON.stringify(cueStudyTask ? Object.values(allCueStudyDrafts(state)).find((draft) => draft.task.key === cueStudyTask.key)?.cueIds : undefined);
+  const activeDraftForCues = cueStudyTask ? Object.values(allCueStudyDrafts(state)).find((draft) => draft.task.key === cueStudyTask.key) : undefined;
+  // Lock the active session's cue ID set when a study session opens so rating a card (which sets
+  // cue.lastReviewedAt = today immediately before draft.assessments flushes) NEVER makes the card vanish mid-session.
+  const lockedStudySessionRef = useRef<{ taskKey: string; ids: Set<string> } | null>(null);
+  if (!cueStudyTask) {
+    lockedStudySessionRef.current = null;
+  } else if (lockedStudySessionRef.current?.taskKey !== cueStudyTask.key) {
+    const effectiveToday = cueStudyTask.date || todayKey;
+    if (activeDraftForCues?.cueIds?.length) {
+      const draftAssessed = activeDraftForCues.assessments ?? {};
+      const cueById = new Map(state.cues.map((c) => [c.id, c]));
+      const filteredIds = activeDraftForCues.cueIds.filter((id) => {
+        const cue = cueById.get(id);
+        if (!cue) return false;
+        if (!draftAssessed[id] && cue.lastReviewedAt && dateKey(new Date(cue.lastReviewedAt)) === effectiveToday && cueActivityTag(cue, effectiveToday) !== 'updated') {
+          return false;
+        }
+        return true;
+      });
+      lockedStudySessionRef.current = { taskKey: cueStudyTask.key, ids: new Set(filteredIds) };
+    } else {
+      const initialCues = cuesForLearningTask(state.cues, cueStudyTask);
+      lockedStudySessionRef.current = { taskKey: cueStudyTask.key, ids: new Set(initialCues.map((c) => c.id)) };
+    }
+  }
+  const lockedStudyIds = lockedStudySessionRef.current?.ids;
   const cueStudyCues = useMemo(() => {
-    if (!cueStudyTask) return [];
-    const ids = cueStudyIdsKey ? new Set(JSON.parse(cueStudyIdsKey) as string[]) : undefined;
-    return ids ? state.cues.filter((cue) => ids.has(cue.id)) : cuesForLearningTask(state.cues, cueStudyTask);
-  }, [cueStudyTask, state.cues, cueStudyIdsKey]);
+    if (!cueStudyTask || !lockedStudyIds) return [];
+    return state.cues.filter((cue) => lockedStudyIds.has(cue.id));
+  }, [cueStudyTask, state.cues, lockedStudyIds]);
   const selectedDidaAccount = didaAccounts.find((account) => account.id === selectedDidaAccountId);
   const sendToDida = async (task: LearningTask) => {
     if (!selectedDidaAccount) return;
@@ -1981,8 +3370,8 @@ export default function ScheduleControl() {
     if (scheduleCommitRef.current) return;
     setState((current) => saveCueStudyDraft(current, draft));
   }, []);
-  const saveCueStudyAssessment = useCallback((task: LearningTask, cueId: string, status: LearningStatus, practice = false, editPractice = false, training?: CueTrainingEvidence) => {
-    setState((current) => recordCueStudyAssessment(current, { cueId, status, ...(training?{training}:{}) }, new Date(), task.key, practice, editPractice));
+  const saveCueStudyAssessment = useCallback((task: LearningTask, cueId: string, status: LearningStatus, practice = false, editPractice = false, training?: CueTrainingEvidence, grade?: FsrsGrade, fsrsConfig?: CueFsrsConfig, extra?: { recallMode?: CueRecallMode; focusSeconds?: number; stuckStep?: string; nextVerifyPrompt?: string }) => {
+    setState((current) => recordCueStudyAssessment(current, { cueId, status, ...(training?{training}:{}), ...(grade?{grade}:{}), ...(fsrsConfig?{fsrsConfig}:{}), ...(extra?.recallMode?{recallMode:extra.recallMode}:{}), ...(extra?.focusSeconds!==undefined?{focusSeconds:extra.focusSeconds}:{}), ...(extra?.stuckStep!==undefined?{stuckStep:extra.stuckStep}:{}), ...(extra?.nextVerifyPrompt!==undefined?{nextVerifyPrompt:extra.nextVerifyPrompt}:{}) }, new Date(), task.key, practice, editPractice));
   }, []);
   const saveCueMemo = useCallback((cueId: string, content: string) => {
     setState((current) => {
@@ -2215,6 +3604,62 @@ export default function ScheduleControl() {
     if (signedIn) window.dispatchEvent(new Event('jackyun-sync-edit'));
     setNotice(`已加入今日日程 · ${result.count} 条 CUE`);
   };
+  const startBudgetCueStudy = async (cueIds: string[], budgetMinutes: CueBudget) => {
+    if (!cueIds.length) { setNotice('当前没有可安排的待复习 CUE。'); return; }
+    const task: LearningTask = {
+      key: `cue-budget-${budgetMinutes}-${todayKey}`,
+      title: `今日预算学习 · ${budgetMinutes} 分钟（${cueIds.length} 张）`,
+      detail: '按可用时间与实测专注时长优先排入近期卡点与重要到期卡。',
+      type: 'cue-review',
+      date: todayKey,
+      durationMinutes: budgetMinutes,
+      scope: { cueIds },
+      cueIds,
+    };
+    await startCueStudy(task, false);
+  };
+  const budgetAutoLaunchRef = useRef(false);
+  useEffect(() => {
+    if (!ready || !now || budgetAutoLaunchRef.current) return;
+    const rawBudget = new URLSearchParams(window.location.search).get('budget');
+    if (!rawBudget) return;
+    const parsed = Number(rawBudget);
+    if (parsed !== 15 && parsed !== 30 && parsed !== 60) return;
+    budgetAutoLaunchRef.current = true;
+    const queue = todayCueQueue({ cues: state.cues, cueReviews: state.cueReviews }, dateKey(now));
+    const plan = recommendCueBudget(queue, state.cueReviews, parsed as CueBudget, { dailyNewCap: loadCueFsrsConfig().dailyNewCap });
+    if (plan.selected.length > 0) {
+      void startBudgetCueStudy(plan.selected.map((cue) => cue.id), parsed as CueBudget);
+    } else {
+      setNotice('今日待复习 CUE 已清空。');
+    }
+  }, [ready, now]);
+  const exportFullCueBackup = () => {
+    const backup = createCueFullBackup(state);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `jackyun-cue-full-backup-${dateKey(new Date())}.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setNotice(`已导出完整备份（${backup.data.cues.length} 张卡、${backup.data.cueReviews.length} 条复习记录）。`);
+  };
+  const restoreFullCueBackup = (backup: CueFullBackup) => {
+    setState((current) => ({
+      ...current,
+      cues: backup.data.cues,
+      cueReviews: backup.data.cueReviews,
+      cueMemos: backup.data.cueMemos,
+      cueAnswerCards: backup.data.cueAnswerCards,
+      cueStudyDrafts: backup.data.cueStudyDrafts,
+      ...(backup.data.cueStudyDraft ? { cueStudyDraft: backup.data.cueStudyDraft } : { cueStudyDraft: undefined }),
+      ...(backup.data.learningCatalog.length ? { learningCatalog: backup.data.learningCatalog } : {}),
+      cueCollectionUpdates: backup.data.cueCollectionUpdates,
+      cueChangeHistory: backup.data.cueChangeHistory,
+      cueSimilarityDecisions: backup.data.cueSimilarityDecisions,
+    }));
+    setNotice(`已从完整备份恢复 ${backup.data.cues.length} 张 CUE 与 ${backup.data.cueReviews.length} 条复习记录。`);
+  };
   const changeCueDifficulty = (id: string, userDifficulty?: CueDifficulty) => setState((current) => {
     const cues = current.cues.map((cue) => cue.id === id ? { ...cue, userDifficulty } : cue);
     const change = createCueChangeRecord(current.cues, cues, 'manual', new Date().toISOString(), taskId());
@@ -2258,7 +3703,7 @@ export default function ScheduleControl() {
       <header className={`${styles.header} overflow-hidden rounded-3xl border border-[var(--card-border)] bg-[var(--card)] shadow-[var(--surface-shadow)]`}>
         <div className="relative px-4 py-4 sm:px-7 sm:py-6">
           <div className="pointer-events-none absolute -right-12 -top-20 h-56 w-56 rounded-full bg-blue-500/10 blur-3xl" />
-          <div className="relative flex flex-wrap items-start justify-between gap-3 sm:gap-5"><div><div className="hidden items-center gap-2 text-xs font-semibold uppercase sm:flex tracking-[.12em] text-[var(--brand)]"><span className="h-2 w-2 rounded-full bg-emerald-500" />Personal learning control</div><h1 className="mt-2 text-2xl font-semibold tracking-[-.035em] sm:text-3xl">{state.settings.mode === 'holiday' ? '假日学习控制台' : '今日学习与课表'}</h1><p className="mt-2 text-sm text-[var(--muted-foreground)]">{formatLongDate(selected)}{selectedDate !== todayKey ? ' · 正在查看其他日期' : ''}</p></div><div data-feature="schedule-management" className={`${styles.headerActions} grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap`}><Button type="button" variant="outline" onClick={() => setCueManager(true)} className={`${styles.managementAction} rounded-full border border-[var(--card-border)] bg-[var(--card)] px-2 py-2.5 text-xs font-semibold sm:px-4 sm:text-sm hover:bg-black/[.035] dark:hover:bg-white/[.06]`}><span aria-hidden="true" className="material-icons-round mr-1 align-middle text-lg">quiz</span>Cue 管理</Button><Button type="button" variant="outline" onClick={() => setTaskDialog(true)} className="rounded-full border border-[var(--card-border)] bg-[var(--card)] px-2 py-2.5 text-xs font-semibold sm:px-4 sm:text-sm hover:bg-black/[.035] dark:hover:bg-white/[.06]"><span aria-hidden="true" className="material-icons-round mr-1 align-middle text-lg">add</span>添加任务</Button><Button type="button" onClick={() => setImportDialog(true)} className={`${styles.managementAction} rounded-full bg-[var(--brand)] px-2 py-2.5 text-xs font-semibold sm:px-4 sm:text-sm text-white dark:text-[#202124]`}><span aria-hidden="true" className="material-icons-round mr-1 align-middle text-lg">upload_file</span>导入课表</Button></div></div>
+          <div className="relative flex flex-wrap items-start justify-between gap-3 sm:gap-5"><div><h1 className="text-2xl font-semibold tracking-[-.035em] sm:text-3xl">{state.settings.mode === 'holiday' ? 'JackYunSchedule · 假日' : 'JackYunSchedule'}</h1><p className="mt-1.5 text-sm text-[var(--muted-foreground)]">{formatLongDate(selected)}{selectedDate !== todayKey ? ' · 正在查看其他日期' : ''}</p></div><div data-feature="schedule-management" className={`${styles.headerActions} grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap`}><Button type="button" variant="outline" onClick={() => setCueManager(true)} className={`${styles.managementAction} rounded-full border border-[var(--card-border)] bg-[var(--card)] px-2 py-2.5 text-xs font-semibold sm:px-4 sm:text-sm hover:bg-black/[.035] dark:hover:bg-white/[.06]`}><span aria-hidden="true" className="material-icons-round mr-1 align-middle text-lg">quiz</span>Cue 管理</Button><Button type="button" variant="outline" onClick={() => setTaskDialog(true)} className="rounded-full border border-[var(--card-border)] bg-[var(--card)] px-2 py-2.5 text-xs font-semibold sm:px-4 sm:text-sm hover:bg-black/[.035] dark:hover:bg-white/[.06]"><span aria-hidden="true" className="material-icons-round mr-1 align-middle text-lg">add</span>添加任务</Button><Button type="button" onClick={() => setImportDialog(true)} className={`${styles.managementAction} rounded-full bg-[var(--brand)] px-2 py-2.5 text-xs font-semibold sm:px-4 sm:text-sm text-white dark:text-[#202124]`}><span aria-hidden="true" className="material-icons-round mr-1 align-middle text-lg">upload_file</span>导入课表</Button></div></div>
 
           <div data-feature="today-statistics" className={`${styles.stats} relative mt-4 grid grid-cols-4 gap-2 sm:mt-6 sm:gap-3`}><div className="rounded-2xl bg-black/[.035] p-2 sm:p-4 dark:bg-white/[.06]"><p className="text-xs text-[var(--muted-foreground)]">今日课程</p><strong className="mt-1 block text-xl sm:text-2xl">{state.settings.mode === 'holiday' ? '—' : todaySessions.length}</strong></div><div className="rounded-2xl bg-black/[.035] p-2 sm:p-4 dark:bg-white/[.06]"><p className="text-xs text-[var(--muted-foreground)]">待复习</p><strong className="mt-1 block text-xl sm:text-2xl">{reviewDue}</strong></div><div className="rounded-2xl bg-black/[.035] p-2 sm:p-4 dark:bg-white/[.06]"><p className="text-xs text-[var(--muted-foreground)]">今日完成</p><strong className="mt-1 block text-xl sm:text-2xl">{completedToday}</strong></div><div className="rounded-2xl bg-black/[.035] p-2 sm:p-4 dark:bg-white/[.06]"><p className="text-xs text-[var(--muted-foreground)]">当前模式</p><strong className="mt-1 block text-base sm:text-lg">{state.settings.mode === 'term' ? '学期' : '假日'}</strong></div></div>
         </div>
@@ -2285,7 +3730,8 @@ export default function ScheduleControl() {
       {view === 'records' && <StudyInsights state={state} bank={questionBank} signedIn={signedIn} onChange={setState} />}
       <LearningAssistant state={state} signedIn={signedIn} visible={view === 'records'} onChange={setState} />
       {view === 'cue' && <div className="mt-5 grid gap-3 sm:grid-cols-2"><div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4"><p className="text-xs font-semibold text-[var(--brand)]">知识</p><h2 className="mt-1 font-semibold">CUE 知识学习</h2><p className="mt-1 text-sm text-[var(--muted-foreground)]">回忆概念、定义与方法，从下方开始学习。</p></div><button type="button" onClick={() => setView('questions')} className="rounded-2xl border border-[var(--brand)] bg-[var(--card)] p-4 text-left hover:bg-blue-50 dark:hover:bg-blue-950/30"><span className="text-xs font-semibold text-[var(--brand)]">练习</span><strong className="mt-1 block">题库 · 导入与关联知识点 →</strong><span className="mt-1 block text-sm text-[var(--muted-foreground)]">先生成或导入题目，也可以随时关联已有 CUE。</span></button></div>}
-      {view === 'cue' && ready && <CueEntryPreview key={entryParams} state={state} bank={questionBank} onStart={(items, subject, unit) => startUnifiedStudy(items.some(item => item.kind === 'question') ? items.some(item => item.kind === 'cue') ? 'mixed' : 'question' : 'cue', subject, unit, items, undefined, false)} onResumeCue={(draft) => setCueStudyTask(draft.task)} onResumeMixed={resumeUnifiedStudy} onSchedule={scheduleCueBudget} />}
+      {view === 'cue' && ready && <DesktopCueBudgetPanel state={state} today={dateKey(now)} onSchedule={scheduleCueBudget} onStartNow={startBudgetCueStudy} />}
+      {view === 'cue' && ready && <CueEntryPreview key={entryParams} state={state} bank={questionBank} onStart={(items, subject, unit) => startUnifiedStudy(items.some(item => item.kind === 'question') ? items.some(item => item.kind === 'cue') ? 'mixed' : 'question' : 'cue', subject, unit, items, undefined, false)} onResumeCue={(draft) => setCueStudyTask(draft.task)} onResumeMixed={resumeUnifiedStudy} onSchedule={scheduleCueBudget} onTriage={(cueIds, action) => setState(current => batchTriageCues(current, cueIds, action, new Date()))} onRebalance={(dailyTarget, subjectId) => { const result = rebalanceCueBacklogState(state, dateKey(new Date()), dailyTarget, subjectId); if (result.movedCount > 0) setState(result.state); return { movedCount: result.movedCount, daysSpanned: result.daysSpanned }; }} onCommitQuizFsrs={(items, fsrsConfig) => { if (!items.length) return; setState(current => completeCueReviews(current, items.map(item => ({ cueId: item.cueId, status: item.status, grade: item.grade, fsrsConfig, note: item.note })), new Date(), `quiz:${dateKey(new Date())}:${Date.now()}`)); }} />}
       {view === 'cue' && <>
         {ready && (cueDrafts.length > 0 || Object.keys(questionBank.drafts).length > 0) && <details className="my-3 rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-2">
           <summary className="cursor-pointer py-2 text-sm font-semibold">学习进度 · {cueDrafts.length + Object.keys(questionBank.drafts).length} 轮</summary>
@@ -2320,6 +3766,8 @@ export default function ScheduleControl() {
             {universeEnabled && <button type="button" onClick={() => setStarSummary('album')} className="min-h-10 rounded-lg border border-[var(--card-border)] px-3">我的星空收藏</button>}
           </div>
         </details>
+        {process.env.NEXT_PUBLIC_JACKYUN_DESKTOP === '1' && <DesktopCueTransfer onOpenManager={() => setCueManager(true)} />}
+        {process.env.NEXT_PUBLIC_JACKYUN_DESKTOP === '1' && <DesktopCueTransfer onOpenManager={() => setCueManager(true)} />}
       </>}
       {view === 'questions' && !questionBankError && <QuestionBankManager bank={questionBank} catalog={state.learningCatalog} cues={state.cues} onChange={changeQuestionBank} onCatalog={() => setCatalogDialog(true)} onPractice={(cue, ids) => void startUnifiedStudy('question', cue.subjectId, cue.unit, ids.map(id => ({ kind: 'question', id })))} onFeedback={commitQuestionBank} />}
       {questionBankError && <p role="alert" className="mt-4 rounded-xl border border-rose-300 p-4 text-sm text-rose-600">{questionBankError}。请通过备份中心检查或恢复题库数据。</p>}
@@ -2341,10 +3789,10 @@ export default function ScheduleControl() {
       {starSummary && universeEnabled && !cueStudyTask && !activeStudyDraft && <CueGamePanel account={gameAccount} onShopAction={shopAction} key={starSummary} initialAlbumOpen={starSummary === 'album'} summary reviews={state.cueReviews} cues={state.cues} records={state.learningRecords} onDismiss={() => setStarSummary(null)} />}
       {activeStudyDraft && <LearningSession transferLabels={cueTransferLabels} gameAccount={gameAccount} onShopAction={shopAction} starRecords={state.learningRecords} reviews={state.cueReviews} draft={activeStudyDraft} onDifficulty={changeCueDifficulty} cues={state.cues} bank={questionBank} onDraft={(draft) => commitQuestionBank({ ...questionBank, drafts: { ...questionBank.drafts, [draft.id]: draft } })} onRate={rateStudyItem} onMemo={saveCueMemo} memos={state.cueMemos} onClose={() => { setActiveStudyId(null); if (universeEnabled && activeStudyDraft.items.some((item) => item.kind === 'cue' && activeStudyDraft.assessments[itemKey(item)])) setStarSummary('summary'); }} onComplete={finishUnifiedStudy} />}
       {learningResult && <LearningCompletion result={learningResult} onClose={() => setLearningResult(null)} />}
-      {cueStudyTask && activeCueDraft && <CueStudyPage transferLabels={cueTransferLabels} gameAccount={gameAccount} onShopAction={shopAction} starCues={state.cues} starRecords={state.learningRecords} reviews={state.cueReviews} task={cueStudyTask} onDifficulty={changeCueDifficulty} cues={cueStudyCues} draft={activeCueDraft} memos={state.cueMemos} onProgress={saveCueStudyProgress} onMastered={(cueId) => setState(current => markCueMastered(current, cueId, new Date(), cueStudyTask.key))} onSkipToday={(id, date, skip) => setState(current => setCueReviewSkipped(current, id, date, skip))} onImportance={(id, important) => setState(current => ({ ...current, cues: current.cues.map(cue => cue.id === id ? { ...cue, reviewImportant: important } : cue) }))} onAssessment={(cueId, status, practice, editPractice, training) => saveCueStudyAssessment(cueStudyTask, cueId, status, practice, editPractice, training)} answerCards={state.cueAnswerCards} onAnswerCompare={(cue, text) => setState((current) => { const cards = editCueAnswerCard(current.cueAnswerCards, activeCueDraft.id, cue.id, text, new Date().toISOString()); return { ...current, cueAnswerCards: compareCueAnswerCard(cards, activeCueDraft.id, cue, new Date().toISOString()) }; })} onAnswerCheck={(id, index, checked) => setState((current) => ({ ...current, cueAnswerCards: checkCueAnswerPoint(current.cueAnswerCards, id, index, checked, new Date().toISOString()) }))} onClose={() => { setCueStudyTask(null); if (universeEnabled && Object.keys(activeCueDraft.assessments).length) setStarSummary('summary'); setNotice('未提交作答已保存在本机；已对照答案的记录可随时恢复。'); }} onComplete={async (details, evidence) => (await submitReview(cueStudyTask, details, evidence))} />}
+      {cueStudyTask && activeCueDraft && <CueStudyPage transferLabels={cueTransferLabels} gameAccount={gameAccount} onShopAction={shopAction} starCues={state.cues} starRecords={state.learningRecords} reviews={state.cueReviews} task={cueStudyTask} onDifficulty={changeCueDifficulty} cues={cueStudyCues} draft={activeCueDraft} memos={state.cueMemos} onProgress={saveCueStudyProgress} onMastered={(cueId) => setState(current => markCueMastered(current, cueId, new Date(), cueStudyTask.key))} onSuspend={(cueId) => setState(current => setCueReviewSuspended(current, cueId, true))} onSnooze={(cueId, days) => setState(current => snoozeCueReview(current, cueId, days, dateKey(new Date())))} onSkipToday={(id, date, skip) => setState(current => setCueReviewSkipped(current, id, date, skip))} onImportance={(id, important) => setState(current => ({ ...current, cues: current.cues.map(cue => cue.id === id ? { ...cue, reviewImportant: important } : cue) }))} onUpdateExamples={(id, examples) => setState(current => ({ ...current, cues: current.cues.map(cue => cue.id === id ? { ...cue, examples } : cue) }))} onRecordWeakPoints={(cueId, points, source) => setState((current) => ({ ...current, cues: current.cues.map((cue) => cue.id === cueId ? { ...cue, weakPoints: mergeWeakPointsList(cue.weakPoints, points, source) } : cue) }))} onClearWeakPoint={(cueId, text) => setState((current) => ({ ...current, cues: current.cues.map((cue) => cue.id === cueId ? { ...cue, weakPoints: (cue.weakPoints ?? []).filter((w) => w.text !== text) } : cue) }))} onUpdateCuePatch={(cueId, patch) => setState((current) => ({ ...current, cues: current.cues.map((cue) => cue.id === cueId ? { ...cue, ...patch, updatedAt: new Date().toISOString() } : cue) }))} onCreateSplitCues={(sourceCue, cards, suspendOriginal) => { const nowIso = new Date().toISOString(); const created: StudyCue[] = cards.map((card, i) => ({ ...sourceCue, id: `${sourceCue.id}-split-${Date.now()}-${i}`, prompt: card.prompt, subtitle: card.subtitle || undefined, answer: card.answer, markingPoints: card.markingPoints, choices: undefined, correctChoice: undefined, examples: undefined, stuckStep: undefined, nextVerifyPrompt: undefined, status: 'unclear', intervalDays: 0, easeFactor: 2.5, streak: 0, lastReviewedAt: undefined, nextReviewDate: undefined, fsrsStability: undefined, fsrsDifficulty: undefined, fsrsLapses: 0, fsrsReps: 0, fsrsTodayAnchor: undefined, reviewSuspended: false, weakPoints: undefined, createdAt: nowIso, updatedAt: nowIso })); setState((current) => ({ ...current, cues: [...current.cues.map((cue) => suspendOriginal && cue.id === sourceCue.id ? { ...cue, reviewSuspended: true, updatedAt: nowIso } : cue), ...created] })); setNotice(`已拆分为 ${created.length} 张小步子概念卡${suspendOriginal ? '，并归档原顽固卡' : ''}`); }} onAssessment={(cueId, status, practice, editPractice, training, grade, fsrsConfig, extra) => saveCueStudyAssessment(cueStudyTask, cueId, status, practice, editPractice, training, grade, fsrsConfig, extra)} answerCards={state.cueAnswerCards} onAnswerCompare={(cue, text) => setState((current) => { const cards = editCueAnswerCard(current.cueAnswerCards, activeCueDraft.id, cue.id, text, new Date().toISOString()); return { ...current, cueAnswerCards: compareCueAnswerCard(cards, activeCueDraft.id, cue, new Date().toISOString()) }; })} onAnswerCheck={(id, index, checked) => setState((current) => ({ ...current, cueAnswerCards: checkCueAnswerPoint(current.cueAnswerCards, id, index, checked, new Date().toISOString()) }))} onClose={() => { setCueStudyTask(null); if (universeEnabled && Object.keys(activeCueDraft.assessments).length) setStarSummary('summary'); setNotice('未提交作答已保存在本机；已对照答案的记录可随时恢复。'); }} onComplete={async (details, evidence) => (await submitReview(cueStudyTask, details, evidence))} />}
       {reviewTask && <ReviewDialog task={reviewTask} cues={reviewCues} catalog={state.learningCatalog} signedIn={signedIn} onClose={() => setReviewTask(null)} onComplete={async (details, evidence) => (await submitReview(reviewTask, details, evidence))} />}
       {taskDialog && <TaskDialog date={selectedDate} cues={state.cues} catalog={[...state.learningCatalog, ...(state.timetable?.courses ?? []).filter((course) => !matchLearningCatalogSubject(state.learningCatalog, course.name)).map((course) => ({ id: course.id, name: course.name, units: [], materialProgress: {} }))]} onClose={() => setTaskDialog(false)} onSave={(tasks) => { setState((current) => ({ ...current, manualTasks: [...current.manualTasks, ...tasks] })); setTaskDialog(false); setNotice(`已添加 ${tasks.length} 项任务。`); }} />}
-      {cueManager && <CueManagerDialog cues={state.cues} reviews={state.cueReviews} drafts={Object.values({...state.cueStudyDrafts, ...(state.cueStudyDraft ? {current: state.cueStudyDraft} : {})})} catalog={cueManagementCatalog(state.learningCatalog,state.cues,subjectIdFromName)} collectionUpdates={state.cueCollectionUpdates} changeHistory={state.cueChangeHistory} similarityDecisions={state.cueSimilarityDecisions} onSimilarityDecisionsChange={(update) => setState((current) => ({ ...current, cueSimilarityDecisions: update(current.cueSimilarityDecisions ?? []) }))} reminderDays={state.settings.cueCollectionReminderDays} initialSubjectName={cueManagerSubject} showMastered={state.settings.cueShowMastered} onClose={() => setCueManager(false)} onDeleteCue={async cueId => { const context = await captureRepositoryContext(); await queueV5ResourceDeletion('cue', `cues:${encodeURIComponent(cueId)}`, crypto.randomUUID(), context.databaseScope); }} onChange={(cues, learningCatalog, batchUpdate, source = 'manual') => setState((current) => { const change = createCueChangeRecord(current.cues, cues, source, new Date().toISOString(), taskId()); const cueIds = new Set(cues.map((cue) => cue.id)); return recalculateLegacyCueSchedules({ ...current, cueScheduleRevision: 0, cues, cueChangeHistory: [...(current.cueChangeHistory ?? []), ...(change ? [change] : [])], cueMemos: current.cueMemos.filter((memo) => cueIds.has(memo.cueId)), cueSimilarityDecisions: (current.cueSimilarityDecisions ?? []).filter((decision) => cueIds.has(decision.leftCueId) && cueIds.has(decision.rightCueId)), ...(learningCatalog ? { learningCatalog } : {}), ...(batchUpdate ? { cueCollectionUpdates: [...current.cueCollectionUpdates, batchUpdate].slice(-100) } : {}) }); })} />}
+      {cueManager && <CueManagerDialog cues={state.cues} reviews={state.cueReviews} drafts={Object.values({...state.cueStudyDrafts, ...(state.cueStudyDraft ? {current: state.cueStudyDraft} : {})})} catalog={cueManagementCatalog(state.learningCatalog,state.cues,subjectIdFromName)} collectionUpdates={state.cueCollectionUpdates} changeHistory={state.cueChangeHistory} similarityDecisions={state.cueSimilarityDecisions} onSimilarityDecisionsChange={(update) => setState((current) => ({ ...current, cueSimilarityDecisions: update(current.cueSimilarityDecisions ?? []) }))} reminderDays={state.settings.cueCollectionReminderDays} initialSubjectName={cueManagerSubject} showMastered={state.settings.cueShowMastered} onClose={() => setCueManager(false)} onDeleteCue={async cueId => { const context = await captureRepositoryContext(); await queueV5ResourceDeletion('cue', `cues:${encodeURIComponent(cueId)}`, crypto.randomUUID(), context.databaseScope); }} onExportFullBackup={exportFullCueBackup} onRestoreFullBackup={restoreFullCueBackup} onChange={(cues, learningCatalog, batchUpdate, source = 'manual', changeMeta) => setState((current) => { const change = createCueChangeRecord(current.cues, cues, source, new Date().toISOString(), taskId(), changeMeta); const cueIds = new Set(cues.map((cue) => cue.id)); return recalculateLegacyCueSchedules({ ...current, cueScheduleRevision: 0, cues, cueChangeHistory: [...(current.cueChangeHistory ?? []), ...(change ? [change] : [])], cueMemos: current.cueMemos.filter((memo) => cueIds.has(memo.cueId)), cueSimilarityDecisions: (current.cueSimilarityDecisions ?? []).filter((decision) => cueIds.has(decision.leftCueId) && cueIds.has(decision.rightCueId)), ...(learningCatalog ? { learningCatalog } : {}), ...(batchUpdate ? { cueCollectionUpdates: [...current.cueCollectionUpdates, batchUpdate].slice(-100) } : {}) }); })} />}
       {importDialog && <ImportDialog currentTimetable={state.timetable} onClose={() => setImportDialog(false)} onApply={(timetable) => { setState((current) => reconcileScheduleSubjects({ ...current, timetable, importedAt: new Date().toISOString() })); setImportDialog(false); setNotice(signedIn ? '课表已导入；已保留你的手动复习科目设置，正在同步到账号。' : '课表已导入；已保留你的手动复习科目设置。'); }} />}
       {catalogDialog && <LearningCatalogDialog current={state.learningCatalog} onClose={() => setCatalogDialog(false)} onApply={async (subjects) => { if (!(await siteConfirm('保存新的学科分类配置吗？系统会按关键词合并课表科目引用；现有学习记录和 Cue 不会删除。'))) return; commitQuestionBank(reconcileQuestionSubjects(questionBank, subjects)); setState((current) => reconcileScheduleSubjects({ ...current, learningCatalog: subjects })); setCatalogDialog(false); setNotice('学科分类已保存；课表科目、复习进度和记录已自动归并。'); }} />}
       {guideOpen && <ScheduleGuide onNavigate={setView} onClose={() => { setGuideOpen(false); setState((current) => ({ ...current, settings: { ...current.settings, tutorialSeenVersion: 1 } })); }} />}
