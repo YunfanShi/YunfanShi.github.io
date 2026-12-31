@@ -156,10 +156,34 @@ async function downloadCloudBook(row: CloudRow): Promise<NovelBook | null> {
 
 async function downloadCatalogChapters(novel: CatalogNovel): Promise<NovelChapter[]> {
   if (novel.chaptersReady) {
-    const response = await fetch(`/api/reader/novels/${novel.id}`, { cache: 'no-store' });
-    if (!response.ok) throw new Error((await response.json() as { error?: string }).error ?? '托管章节下载失败。');
-    const payload = await response.json() as { chapters?: NovelChapter[] };
-    if (payload.chapters?.length) return payload.chapters;
+    const collected: NovelChapter[] = [];
+    let cursor = 0;
+    let totalChapters: number | null = null;
+    let hasMore = true;
+    while (hasMore) {
+      const response = await fetch(`/api/reader/novels/${novel.id}?cursor=${cursor}&limit=100`, { cache: 'no-store' });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({})) as { error?: string }).error ?? '托管章节下载失败。');
+      const payload = await response.json() as {
+        chapters?: NovelChapter[];
+        totalChapters?: number;
+        nextCursor?: number | null;
+        hasMore?: boolean;
+      };
+      const batch = Array.isArray(payload.chapters) ? payload.chapters : [];
+      if (typeof payload.totalChapters === 'number' && Number.isFinite(payload.totalChapters)) {
+        totalChapters = payload.totalChapters;
+      }
+      collected.push(...batch);
+      if (payload.hasMore === true && batch.length > 0) {
+        cursor = typeof payload.nextCursor === 'number' ? payload.nextCursor : cursor + batch.length;
+      } else {
+        hasMore = false;
+      }
+    }
+    if (totalChapters !== null && totalChapters > 0 && collected.length < totalChapters) {
+      throw new Error(`托管章节下载不完整（已获取 ${collected.length}/${totalChapters} 章），请稍后重试。`);
+    }
+    if (collected.length) return collected;
   }
   const downloadUrl = novel.downloadUrl ?? await getCatalogNovelDownloadUrl(novel.id);
   if (!downloadUrl) throw new Error('这本小说当前无法下载，请检查账号权益后重试。');
